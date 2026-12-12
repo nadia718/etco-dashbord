@@ -1,4 +1,5 @@
 "use client";
+import { api } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -7,12 +8,12 @@ export default function AuthGuard({ children }) {
     const [checked, setChecked] = useState(false);
 
     useEffect(() => {
-        fetch("http://localhost:8000/api/auth/me", { credentials: "include" })
-            .then((res) => {
-                if (res.status === 401) {
-                    router.replace("/login");
-                } else {
+        api("/api/auth/me")
+            .then((result) => {
+                if (result.success) {
                     setChecked(true);
+                } else {
+                    router.replace("/login");
                 }
             })
             .catch(() => router.replace("/login"));

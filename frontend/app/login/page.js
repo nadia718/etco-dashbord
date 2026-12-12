@@ -1,4 +1,5 @@
 "use client";
+import { api } from "@/lib/api";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -15,13 +16,10 @@ export default function LoginPage() {
         setLoading(true);
 
         try {
-            const res = await fetch("http://localhost:8000/api/auth/login", {
+            const result = await api("/api/auth/login", {
                 method: "POST",
-                credentials: "include",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, password }),
+                body: { email, password },
             });
-            const result = await res.json();
 
             if (!result.success) {
                 setError(result.message);

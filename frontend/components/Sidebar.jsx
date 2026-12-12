@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -22,10 +23,7 @@ export default function Sidebar() {
     const router = useRouter();
 
     async function handleLogout() {
-        await fetch("http://localhost:8000/api/auth/logout", {
-            method: "POST",
-            credentials: "include",
-        });
+        await api("/api/auth/logout", { method: "POST" });
         router.replace("/login");
     }
 

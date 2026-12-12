@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { ChartColumn, Calendar, ChevronDown } from "lucide-react";
-import { FaCartShopping, FaUsers, FaSackDollar, FaBoxOpen } from "react-icons/fa6";
-import StatCard from "@/components/StatCard";
+import DashboardStats from "@/components/DashboardStats";
 import SalesChart from "@/components/SalesChart";
 import RecentOrders from "@/components/RecentOrders";
 import TopProducts from "@/components/TopProducts";
@@ -27,12 +26,7 @@ export default function DashboardPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-4 gap-4">
-        <StatCard title="Total Orders" value="1,248" change="12.5%" icon={FaCartShopping} color="from-blue-500 to-blue-700" bg="from-blue-50 to-blue-100" />
-        <StatCard title="Total Customers" value="5,432" change="8.2%" icon={FaUsers} color="from-green-500 to-green-700" bg="from-green-50 to-sky-50" />
-        <StatCard title="Total Revenue" value="$78,250" change="15.6%" icon={FaSackDollar} color="from-violet-500 to-violet-800" bg="from-violet-100 to-indigo-100" />
-        <StatCard title="Total Products" value="248" change="6.1%" icon={FaBoxOpen} color="from-amber-400 to-amber-600" bg="from-amber-50 to-orange-100" />
-      </div>
+      <DashboardStats />
 
       <div className="mt-4 grid grid-cols-5 gap-4">
         <div className="col-span-3">

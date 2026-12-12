@@ -1,21 +1,34 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { FaCartShopping } from "react-icons/fa6";
-const orders = [
-    { id: "#ORD-1001", name: "Ahmed Khan", price: "$1,250", status: "Pending", time: "2h ago" },
-    { id: "#ORD-1002", name: "Sara Ali", price: "$980", status: "Delivered", time: "4h ago" },
-    { id: "#ORD-1003", name: "Usman Tariq", price: "$2,150", status: "Processing", time: "6h ago" },
-    { id: "#ORD-1004", name: "Fatima Noor", price: "$780", status: "Shipped", time: "8h ago" },
-    { id: "#ORD-1005", name: "Hassan Raza", price: "$1,320", status: "Delivered", time: "1d ago" },
-];
+import { api } from "@/lib/api";
 
 const colors = {
-    Pending: "bg-orange-100 text-orange-600",
-    Delivered: "bg-green-100 text-green-600",
-    Processing: "bg-blue-100 text-blue-600",
-    Shipped: "bg-violet-100 text-violet-600",
+    pending: "bg-orange-100 text-orange-600",
+    delivered: "bg-green-100 text-green-600",
+    processing: "bg-blue-100 text-blue-600",
+    shipped: "bg-violet-100 text-violet-600",
+    cancelled: "bg-red-100 text-red-600",
 };
 
+function timeAgo(dateText) {
+    const minutes = Math.floor((Date.now() - new Date(dateText.replace(" ", "T")).getTime()) / 60000);
+    if (minutes < 60) return `${Math.max(minutes, 1)}m ago`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+    return `${Math.floor(minutes / 1440)}d ago`;
+}
+
 export default function RecentOrders() {
+    const [orders, setOrders] = useState(null);
+
+    useEffect(() => {
+        api("/api/dashboard/recent-orders")
+            .then((result) => setOrders(result.success ? result.data : []))
+            .catch(() => setOrders([]));
+    }, []);
+
     return (
         <div className="h-full rounded-xl border border-slate-200/70 bg-white/80 p-5 text-slate-900 shadow-sm">
             <div className="mb-3 flex items-center justify-between">
@@ -28,13 +41,16 @@ export default function RecentOrders() {
                 </span>
             </div>
 
-            {orders.map((order) => (
+            {orders === null && <p className="py-6 text-sm text-slate-500">Loading...</p>}
+            {orders && orders.length === 0 && <p className="py-6 text-sm text-slate-500">Koi order nahi mila</p>}
+
+            {orders && orders.map((order) => (
                 <div key={order.id} className="grid h-11 grid-cols-[85px_1fr_60px_90px_50px] items-center gap-2 border-b border-slate-100 text-[13px]">
-                    <span className="text-slate-500">{order.id}</span>
-                    <span>{order.name}</span>
-                    <span className="font-bold">{order.price}</span>
-                    <span className={`rounded-full py-1 text-center text-xs font-semibold ${colors[order.status]}`}>{order.status}</span>
-                    <span className="text-right text-xs text-slate-500">{order.time}</span>
+                    <span className="text-slate-500">#{order.order_number}</span>
+                    <span>{order.customer_name}</span>
+                    <span className="font-bold">${Number(order.total).toLocaleString()}</span>
+                    <span className={`rounded-full py-1 text-center text-xs font-semibold capitalize ${colors[order.status]}`}>{order.status}</span>
+                    <span className="text-right text-xs text-slate-500">{timeAgo(order.created_at)}</span>
                 </div>
             ))}
         </div>

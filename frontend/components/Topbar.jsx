@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Search, Bell, ChevronDown } from "lucide-react";
 
@@ -7,11 +8,9 @@ export default function Topbar() {
     const [user, setUser] = useState(null);
 
     useEffect(() => {
-        fetch("http://localhost:8000/api/auth/me", { credentials: "include" })
-            .then((res) => res.json())
-            .then((result) => {
-                if (result.success) setUser(result.data);
-            });
+        api("/api/auth/me").then((result) => {
+            if (result.success) setUser(result.data);
+        });
     }, []);
 
     return (
