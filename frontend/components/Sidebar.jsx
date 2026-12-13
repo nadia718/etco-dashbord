@@ -1,26 +1,30 @@
 "use client";
 
-import { api } from "@/lib/api";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-
 import { FaHouse, FaBox, FaTableCellsLarge, FaCartShopping, FaUserGroup, FaChartSimple, FaGear, FaUser, FaArrowRightFromBracket } from "react-icons/fa6";
+import { api } from "@/lib/api";
+import { useUser } from "@/components/UserContext";
 
+// Items with adminOnly: true are only visible to an admin
 const menu = [
     { name: "Dashboard", href: "/", icon: FaHouse },
     { name: "Products", href: "/products", icon: FaBox },
     { name: "Categories", href: "/categories", icon: FaTableCellsLarge },
     { name: "Orders", href: "/orders", icon: FaCartShopping, badge: 12 },
-    { name: "Users", href: "/users", icon: FaUserGroup },
+    { name: "Users", href: "/users", icon: FaUserGroup, adminOnly: true },
     { name: "Reports", href: "/reports", icon: FaChartSimple },
     { name: "Settings", href: "/settings", icon: FaGear },
     { name: "Profile", href: "/profile", icon: FaUser },
-
 ];
 
 export default function Sidebar() {
     const pathname = usePathname();
     const router = useRouter();
+    const user = useUser();
+
+    // Hide the adminOnly items from staff
+    const visibleMenu = menu.filter((item) => !item.adminOnly || user?.role === "admin");
 
     async function handleLogout() {
         await api("/api/auth/logout", { method: "POST" });
@@ -31,7 +35,7 @@ export default function Sidebar() {
         <aside className="w-60 shrink-0 min-h-screen bg-[#1a263a] text-slate-200">
             <img src="/brand/logo.png" alt="ETCO" className="mt-6 mb-8 ml-5 w-40" />
 
-            {menu.map((item) => {
+            {visibleMenu.map((item) => {
                 const Icon = item.icon;
                 const active = pathname === item.href;
                 return (

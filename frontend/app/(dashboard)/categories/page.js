@@ -4,27 +4,27 @@ import { useEffect, useState } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 
-// Khali form: Add dabane par yahi dikhta hai
+// Empty form: this is what you see when you press Add
 const emptyForm = { name: "", description: "" };
 
 export default function CategoriesPage() {
-    // --- Table ka data ---
+    // --- The table's data ---
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
 
-    // --- Form ---
+    // --- The form ---
     const [showForm, setShowForm] = useState(false);
-    const [editingId, setEditingId] = useState(null); // null = nayi category, number = edit
+    const [editingId, setEditingId] = useState(null); // null = new category, number = editing
     const [form, setForm] = useState(emptyForm);
-    const [fieldErrors, setFieldErrors] = useState({}); // jaise { name: "Name zaroori hai" }
+    const [fieldErrors, setFieldErrors] = useState({}); // like { name: "Name is required" }
     const [saving, setSaving] = useState(false);
 
-    // --- Delete aur paighaam ---
-    const [toDelete, setToDelete] = useState(null); // jis category ko mitana hai
+    // --- Delete and messages ---
+    const [toDelete, setToDelete] = useState(null); // the category that is about to be deleted
     const [notice, setNotice] = useState(null); // { type: "success" | "error", text: "..." }
 
-    // Server se categories ki list mangwao
+    // Ask the server for the list of categories
     async function loadCategories() {
         try {
             const result = await api("/api/categories");
@@ -35,18 +35,18 @@ export default function CategoriesPage() {
                 setLoadError(result.message);
             }
         } catch {
-            setLoadError("Server se rabta nahi ho saka");
+            setLoadError("Could not connect to the server");
         } finally {
             setLoading(false);
         }
     }
 
-    // Page khulte hi ek dafa list mangwao
+    // Load the list once, as soon as the page opens
     useEffect(() => {
         loadCategories();
     }, []);
 
-    // Paighaam 4 second baad khud ghayab ho jaye
+    // The message disappears by itself after 4 seconds
     useEffect(() => {
         if (!notice) return;
         const timer = setTimeout(() => setNotice(null), 4000);
@@ -73,7 +73,7 @@ export default function CategoriesPage() {
         setFieldErrors({});
     }
 
-    // Save dabane par: editingId ho to PUT (badlo), warna POST (naya banao)
+    // When Save is pressed: if there is an editingId use PUT (change), otherwise POST (create)
     async function handleSave(e) {
         e.preventDefault();
         setSaving(true);
@@ -86,7 +86,7 @@ export default function CategoriesPage() {
 
             if (!result.success) {
                 if (result.status === 422 && result.data) {
-                    setFieldErrors(result.data); // har field ke neeche uski ghalti
+                    setFieldErrors(result.data); // each field's error shows under that field
                 } else {
                     setNotice({ type: "error", text: result.message });
                 }
@@ -95,22 +95,22 @@ export default function CategoriesPage() {
 
             setNotice({ type: "success", text: result.message });
             closeForm();
-            loadCategories(); // table dobara mangwao taake naya data nazar aaye
+            loadCategories(); // load the table again so the new data shows up
         } catch {
-            setNotice({ type: "error", text: "Server se rabta nahi ho saka" });
+            setNotice({ type: "error", text: "Could not connect to the server" });
         } finally {
             setSaving(false);
         }
     }
 
-    // Dialog mein "Delete" dabane par
+    // When "Delete" is pressed in the dialog
     async function handleDelete() {
         try {
             const result = await api(`/api/categories/${toDelete.id}`, { method: "DELETE" });
             setNotice({ type: result.success ? "success" : "error", text: result.message });
             if (result.success) loadCategories();
         } catch {
-            setNotice({ type: "error", text: "Server se rabta nahi ho saka" });
+            setNotice({ type: "error", text: "Could not connect to the server" });
         } finally {
             setToDelete(null);
         }
@@ -118,11 +118,11 @@ export default function CategoriesPage() {
 
     return (
         <main className="p-8">
-            {/* Upar ka hissa: title aur Add button */}
+            {/* Top part: the title and the Add button */}
             <div className="mb-6 flex items-center justify-between">
                 <div>
                     <h1 className="text-3xl font-bold text-slate-900">Categories</h1>
-                    <p className="text-sm text-slate-600">Products ko groups mein baantein</p>
+                    <p className="text-sm text-slate-600">Organize your products into groups</p>
                 </div>
                 <button
                     onClick={openAdd}
@@ -132,7 +132,7 @@ export default function CategoriesPage() {
                 </button>
             </div>
 
-            {/* Kamyabi ya ghalti ka paighaam */}
+            {/* Success or error message */}
             {notice && (
                 <div
                     className={`mb-4 rounded-lg px-4 py-3 text-sm ${notice.type === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
@@ -146,7 +146,7 @@ export default function CategoriesPage() {
             {showForm && (
                 <form onSubmit={handleSave} className="mb-6 rounded-2xl bg-white p-6 shadow-sm">
                     <h2 className="mb-4 text-lg font-bold text-slate-900">
-                        {editingId ? "Category Edit Karein" : "Nayi Category"}
+                        {editingId ? "Edit Category" : "New Category"}
                     </h2>
 
                     <div className="grid grid-cols-2 gap-4">
@@ -198,7 +198,7 @@ export default function CategoriesPage() {
                 </form>
             )}
 
-            {/* Table: chaar halatein hain, loading / ghalti / khali / data */}
+            {/* Table: four states, loading / error / empty / data */}
             <div className="rounded-2xl bg-white p-6 shadow-sm">
                 {loading ? (
                     <p className="py-8 text-center text-slate-500">Loading...</p>
@@ -209,12 +209,12 @@ export default function CategoriesPage() {
                             onClick={loadCategories}
                             className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900"
                         >
-                            Dobara koshish karein
+                            Try again
                         </button>
                     </div>
                 ) : categories.length === 0 ? (
                     <p className="py-8 text-center text-slate-500">
-                        Abhi koi category nahi hai. Upar &quot;Add Category&quot; dabayein.
+                        There are no categories yet. Press &quot;Add Category&quot; above.
                     </p>
                 ) : (
                     <table className="w-full text-left text-sm">
@@ -238,14 +238,14 @@ export default function CategoriesPage() {
                                         <div className="flex justify-end gap-2">
                                             <button
                                                 onClick={() => openEdit(category)}
-                                                aria-label={`${category.name} edit karein`}
+                                                aria-label={`Edit ${category.name}`}
                                                 className="rounded-lg border border-blue-200 p-2 text-blue-600"
                                             >
                                                 <Pencil size={16} />
                                             </button>
                                             <button
                                                 onClick={() => setToDelete(category)}
-                                                aria-label={`${category.name} delete karein`}
+                                                aria-label={`Delete ${category.name}`}
                                                 className="rounded-lg border border-red-200 p-2 text-red-600"
                                             >
                                                 <Trash2 size={16} />
@@ -259,13 +259,13 @@ export default function CategoriesPage() {
                 )}
             </div>
 
-            {/* Delete ki tasdeeq ka dialog */}
+            {/* Dialog that asks for confirmation before deleting */}
             {toDelete && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
                     <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg">
-                        <h2 className="mb-2 text-lg font-bold text-slate-900">Category delete karein?</h2>
+                        <h2 className="mb-2 text-lg font-bold text-slate-900">Delete this category?</h2>
                         <p className="mb-6 text-sm text-slate-600">
-                            &quot;{toDelete.name}&quot; hamesha ke liye hat jayegi.
+                            &quot;{toDelete.name}&quot; will be removed permanently.
                         </p>
                         <div className="flex justify-end gap-3">
                             <button

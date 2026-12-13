@@ -32,7 +32,7 @@ export default function ProductsPage() {
 
     const [categories, setCategories] = useState([]);
     const [showForm, setShowForm] = useState(false);
-    const [editingId, setEditingId] = useState(null); // null = naya product, number = edit
+    const [editingId, setEditingId] = useState(null); // null = new product, number = editing
     const [form, setForm] = useState(emptyForm);
     const [errors, setErrors] = useState({});
     const [formMessage, setFormMessage] = useState("");
@@ -80,7 +80,7 @@ export default function ProductsPage() {
         setForm({ ...form, [e.target.name]: e.target.value });
     }
 
-    // "Add Product" dabane par: khali form
+    // When "Add Product" is pressed: an empty form
     function openAdd() {
         setEditingId(null);
         setForm(emptyForm);
@@ -89,7 +89,7 @@ export default function ProductsPage() {
         setShowForm(true);
     }
 
-    // "Edit" dabane par: us row ki maloomat form mein bhar do
+    // When "Edit" is pressed: fill the form with that row's information
     function openEdit(product) {
         setEditingId(product.id);
         setForm({
@@ -134,9 +134,9 @@ export default function ProductsPage() {
                 setPage(1);
             }
             setReload((n) => n + 1);
-            showNotice(editing ? "Product update ho gaya" : "Product ban gaya");
+            showNotice(editing ? "Product updated" : "Product created");
         } catch {
-            setFormMessage("Server se rabta nahi ho saka");
+            setFormMessage("Could not connect to the server");
         } finally {
             setSaving(false);
         }
@@ -156,9 +156,9 @@ export default function ProductsPage() {
 
             setDeleteTarget(null);
             setReload((n) => n + 1);
-            showNotice("Product delete ho gaya");
+            showNotice("Product deleted");
         } catch {
-            setDeleteError("Server se rabta nahi ho saka");
+            setDeleteError("Could not connect to the server");
         } finally {
             setDeleting(false);
         }
@@ -169,7 +169,7 @@ export default function ProductsPage() {
             <div className="mb-6 flex items-center justify-between">
                 <div>
                     <h1 className="text-3xl font-bold">Products</h1>
-                    <p className="text-sm text-slate-600">Apne saare products yahan dekhein.</p>
+                    <p className="text-sm text-slate-600">View all your products here.</p>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -178,7 +178,7 @@ export default function ProductsPage() {
                         <input
                             value={search}
                             onChange={handleSearch}
-                            placeholder="Name ya SKU se search karein"
+                            placeholder="Search by name or SKU"
                             className="w-full bg-transparent text-sm outline-none"
                         />
                     </label>
@@ -195,7 +195,7 @@ export default function ProductsPage() {
 
             {showForm && (
                 <form onSubmit={handleSubmit} className="mb-6 rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
-                    <h2 className="mb-4 text-lg font-bold">{editingId ? "Product Edit Karein" : "Naya Product"}</h2>
+                    <h2 className="mb-4 text-lg font-bold">{editingId ? "Edit Product" : "New Product"}</h2>
 
                     <div className="grid grid-cols-3 gap-4">
                         <Field label="Name" error={errors.name}>
@@ -206,7 +206,7 @@ export default function ProductsPage() {
                         </Field>
                         <Field label="Category" error={errors.category_id}>
                             <select name="category_id" value={form.category_id} onChange={updateField} className={inputClass}>
-                                <option value="">Chunein...</option>
+                                <option value="">Choose...</option>
                                 {categories.map((c) => (
                                     <option key={c.id} value={c.id}>{c.name}</option>
                                 ))}
@@ -248,11 +248,11 @@ export default function ProductsPage() {
             )}
 
             <div className="rounded-xl border border-slate-200/70 bg-white/80 p-5 shadow-sm">
-                {error && <p className="py-6 text-sm text-red-600">Data nahi aa saka. Server ya login check karein.</p>}
+                {error && <p className="py-6 text-sm text-red-600">Could not load the data. Check the server or your login.</p>}
                 {!error && !result && <p className="py-6 text-sm text-slate-500">Loading...</p>}
 
                 {result && result.items.length === 0 && (
-                    <p className="py-6 text-sm text-slate-500">Koi product nahi mila.</p>
+                    <p className="py-6 text-sm text-slate-500">No products found.</p>
                 )}
 
                 {result && result.items.length > 0 && (
@@ -285,7 +285,7 @@ export default function ProductsPage() {
                                         <div className="flex justify-end gap-2">
                                             <button
                                                 onClick={() => openEdit(product)}
-                                                aria-label={`${product.name} edit karein`}
+                                                aria-label={`Edit ${product.name}`}
                                                 className="rounded-lg border border-slate-200 p-2 text-blue-600 hover:bg-blue-50"
                                             >
                                                 <Pencil size={16} />
@@ -295,7 +295,7 @@ export default function ProductsPage() {
                                                     setDeleteError("");
                                                     setDeleteTarget(product);
                                                 }}
-                                                aria-label={`${product.name} delete karein`}
+                                                aria-label={`Delete ${product.name}`}
                                                 className="rounded-lg border border-slate-200 p-2 text-red-600 hover:bg-red-50"
                                             >
                                                 <Trash2 size={16} />
@@ -336,9 +336,9 @@ export default function ProductsPage() {
             {deleteTarget && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
                     <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-white p-6 shadow-lg">
-                        <h3 className="text-lg font-bold">Product delete karein?</h3>
+                        <h3 className="text-lg font-bold">Delete this product?</h3>
                         <p className="mt-2 text-sm text-slate-600">
-                            &quot;{deleteTarget.name}&quot; hamesha ke liye hat jayega.
+                            &quot;{deleteTarget.name}&quot; will be removed permanently.
                         </p>
                         {deleteError && <p className="mt-3 text-sm text-red-600">{deleteError}</p>}
                         <div className="mt-5 flex justify-end gap-3">

@@ -1,17 +1,11 @@
 "use client";
 
-import { api } from "@/lib/api";
-import { useEffect, useState } from "react";
 import { Search, Bell, ChevronDown } from "lucide-react";
+import { useUser } from "@/components/UserContext";
 
 export default function Topbar() {
-    const [user, setUser] = useState(null);
-
-    useEffect(() => {
-        api("/api/auth/me").then((result) => {
-            if (result.success) setUser(result.data);
-        });
-    }, []);
+    // Ab Topbar khud server se nahi poochta, AuthGuard ka rakha hua user le leta hai
+    const user = useUser();
 
     return (
         <header className="flex h-[84px] items-center justify-between border-b border-slate-200 bg-white px-8">
