@@ -33,6 +33,7 @@
 | 23. GET    /api/reports/sales            -> Reports page (sales by date range)
 | 24. PATCH  /api/profile                  -> Profile page: change your own name
 | 25. POST   /api/profile/password         -> Profile page: change your own password
+| 26. GET    /api/orders/pending-count     -> Sidebar.jsx (the badge next to "Orders")
 */
 
 // Settings for the cookie that remembers who is logged in.
@@ -288,6 +289,42 @@ function orderTransitions()
     ];
 }
 
+// Growth percent: how much a number went up (+) or down (-) compared to the previous period
+// Example: it was 10 before and 15 now -> (15 - 10) / 10 x 100 = 50 (%)
+// If the previous value is 0 we cannot divide by 0, so we return null
+function growthPercent($current, $previous)
+{
+    if ((float) $previous == 0.0) {
+        return null;
+    }
+
+    return round(((float) $current - (float) $previous) / (float) $previous * 100, 1);
+}
+
+// Numbers for one time window: orders, revenue, customers and new products
+// $startDaysAgo = how many days ago the window starts, $endDaysAgo = how many days ago it ends
+// Example: (30, 0) = the last 30 days.  (60, 30) = the 30 days before that
+function periodStats($pdo, $startDaysAgo, $endDaysAgo)
+{
+    // (int): these numbers come from our own code, but we still force them to be integers (safety)
+    $start = (int) $startDaysAgo;
+    $end = (int) $endDaysAgo;
+
+    // DATE_SUB(NOW(), INTERVAL 30 DAY) = "the date 30 days before now"
+    $row = $pdo->query("SELECT COUNT(*) AS orders,
+                               COALESCE(SUM(CASE WHEN status != 'cancelled' THEN total END), 0) AS revenue,
+                               COUNT(DISTINCT customer_name) AS customers
+                        FROM orders
+                        WHERE created_at >= DATE_SUB(NOW(), INTERVAL $start DAY)
+                          AND created_at <= DATE_SUB(NOW(), INTERVAL $end DAY)")->fetch();
+
+    $row['products'] = $pdo->query("SELECT COUNT(*) FROM products
+                                    WHERE created_at >= DATE_SUB(NOW(), INTERVAL $start DAY)
+                                      AND created_at <= DATE_SUB(NOW(), INTERVAL $end DAY)")->fetchColumn();
+
+    return $row;
+}
+
 try {
     $pdo = getConnection();
 
@@ -387,17 +424,27 @@ try {
     }
 
     /*
-    |----------------------------------------------------------------------
-    | 5. DASHBOARD SUMMARY (the 4 cards on top)
-    |----------------------------------------------------------------------
-    | Used by: DashboardStats.jsx
-    | Method: GET
-    | Login: required
-    | Returns: orders, products, revenue, customers (four numbers)
-    | Note: revenue does not include cancelled orders
-    */
+|----------------------------------------------------------------------
+| 5. DASHBOARD SUMMARY (the 4 cards on top)
+|----------------------------------------------------------------------
+| Used by: DashboardStats.jsx
+| Method: GET
+| Login: required
+| React can send: ?days=30   (allowed values: 7, 30, 90. Default: 30)
+| Returns:
+|   orders, products, revenue, customers   (all-time totals)
+|   growth   (percent change of the last N days compared with the N days before;
+|             a value is null when the earlier period had nothing to compare with)
+| Note: revenue does not include cancelled orders
+*/
     if ($path === '/api/dashboard/summary' && $method === 'GET') {
         requireLogin($pdo);
+
+        // Only these periods are allowed. Anything else quietly becomes 30
+        $days = (int) ($_GET['days'] ?? 30);
+        if (!in_array($days, [7, 30, 90], true)) {
+            $days = 30;
+        }
 
         // fetchColumn(): takes just one single value from the query
         $orders = $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn();
@@ -405,12 +452,23 @@ try {
         $revenue = $pdo->query("SELECT SUM(total) FROM orders WHERE status != 'cancelled'")->fetchColumn();
         $customers = $pdo->query('SELECT COUNT(DISTINCT customer_name) FROM orders')->fetchColumn();
 
+        // Compare the last $days days with the $days days before them
+        $now = periodStats($pdo, $days, 0);
+        $before = periodStats($pdo, $days * 2, $days);
+
         // (int) and (float): turn MySQL's text numbers into real numbers
         jsonResponse(true, [
             'orders' => (int) $orders,
             'products' => (int) $products,
             'revenue' => (float) $revenue,
             'customers' => (int) $customers,
+            'days' => $days,
+            'growth' => [
+                'orders' => growthPercent($now['orders'], $before['orders']),
+                'products' => growthPercent($now['products'], $before['products']),
+                'revenue' => growthPercent($now['revenue'], $before['revenue']),
+                'customers' => growthPercent($now['customers'], $before['customers']),
+            ],
         ], 'OK');
     }
 
@@ -466,23 +524,33 @@ try {
     }
 
     /*
-    |----------------------------------------------------------------------
-    | 8. SALES OVERVIEW (sales by month)
-    |----------------------------------------------------------------------
-    | Used by: SalesChart.jsx (the chart)
-    | Method: GET
-    | Login: required
-    | Returns: the 12 months of this year, with each month's sales (no cancelled orders)
-    */
+|----------------------------------------------------------------------
+| 8. SALES OVERVIEW (sales by month)
+|----------------------------------------------------------------------
+| Used by: SalesChart.jsx (the chart)
+| Method: GET
+| Login: required
+| React can send: ?year=2025   (allowed: this year and last year. Default: this year)
+| Returns: the 12 months of that year, with each month's sales (no cancelled orders)
+*/
     if ($path === '/api/dashboard/sales-overview' && $method === 'GET') {
         requireLogin($pdo);
 
+        // Only this year and last year are allowed. Anything else quietly becomes this year
+        $thisYear = (int) date('Y');
+        $year = (int) ($_GET['year'] ?? $thisYear);
+        if (!in_array($year, [$thisYear, $thisYear - 1], true)) {
+            $year = $thisYear;
+        }
+
         // The total of each month, like [12 => 5550, 11 => 2400, ...]
-        $sql = "SELECT MONTH(created_at) AS month, SUM(total) AS total
-                FROM orders
-                WHERE status != 'cancelled' AND YEAR(created_at) = YEAR(CURDATE())
-                GROUP BY MONTH(created_at)";
-        $totals = $pdo->query($sql)->fetchAll(PDO::FETCH_KEY_PAIR);
+        // The ? is replaced by the year (prepared statement, same as everywhere else)
+        $stmt = $pdo->prepare("SELECT MONTH(created_at) AS month, SUM(total) AS total
+                               FROM orders
+                               WHERE status != 'cancelled' AND YEAR(created_at) = ?
+                               GROUP BY MONTH(created_at)");
+        $stmt->execute([$year]);
+        $totals = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
         // Build a list of 12 months. A month without sales gets 0
         $names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1221,6 +1289,24 @@ try {
         session_regenerate_id(true);
 
         jsonResponse(true, null, 'Password changed');
+    }
+
+    /*
+|----------------------------------------------------------------------
+| 26. PENDING ORDERS COUNT
+|----------------------------------------------------------------------
+| Used by: Sidebar.jsx (the red badge next to "Orders")
+| Method: GET
+| Login: required
+| Returns: pending (how many orders are still waiting to be handled)
+*/
+    if ($path === '/api/orders/pending-count' && $method === 'GET') {
+        requireLogin($pdo);
+
+        // COUNT(*) with a WHERE: counts only the orders whose status is 'pending'
+        $pending = $pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'pending'")->fetchColumn();
+
+        jsonResponse(true, ['pending' => (int) $pending], 'OK');
     }
 
     // If none of the routes above matched, we end up here
