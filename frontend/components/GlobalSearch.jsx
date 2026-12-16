@@ -65,7 +65,8 @@ export default function GlobalSearch() {
         : [];
 
     return (
-        <div ref={boxRef} className="relative w-[490px]">
+        // w-full max-w-[490px]: as wide as the space allows, but never wider than 490px
+        <div ref={boxRef} className="relative w-full max-w-[490px]">
             <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
                 value={text}
@@ -74,7 +75,7 @@ export default function GlobalSearch() {
                 onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
                 placeholder="Search anything..."
                 aria-label="Search"
-                className="h-12 w-full rounded-lg bg-indigo-50 pl-11 pr-4 text-sm text-slate-900 outline-none placeholder:text-slate-500"
+                className="h-11 w-full rounded-lg bg-indigo-50 pl-11 pr-4 text-sm text-slate-900 outline-none placeholder:text-slate-500 sm:h-12"
             />
 
             {open && text.trim().length >= 2 && (
@@ -89,10 +90,10 @@ export default function GlobalSearch() {
                                 <button
                                     key={row.key}
                                     onClick={() => go(row.href)}
-                                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"
+                                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"
                                 >
                                     <span className="font-semibold text-slate-900">{row.label}</span>
-                                    <span className="text-xs text-slate-500">{row.sub}</span>
+                                    <span className="truncate text-xs text-slate-500">{row.sub}</span>
                                 </button>
                             ))}
                         </div>

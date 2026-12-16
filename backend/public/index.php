@@ -49,6 +49,7 @@
 
 // If true, every POST/PUT/PATCH/DELETE must send the header  X-Requested-With: XMLHttpRequest
 // (CSRF protection). Add that header in frontend/lib/api.js BEFORE turning this on.
+require_once __DIR__ . '/../config/env.php';
 define('CSRF_HEADER_REQUIRED', true);
 
 // Settings for the cookie that remembers who is logged in.

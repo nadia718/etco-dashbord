@@ -47,10 +47,11 @@ export default function NotificationBell() {
     const empty = data && data.pending_orders.length === 0 && data.low_stock.length === 0;
 
     return (
-        <div ref={boxRef} className="relative">
+        <div ref={boxRef} className="relative" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
             <button
                 onClick={() => setOpen(!open)}
                 aria-label={`Notifications (${count})`}
+                aria-expanded={open}
                 className="relative p-2 text-slate-900"
             >
                 <Bell size={24} />
@@ -62,7 +63,9 @@ export default function NotificationBell() {
             </button>
 
             {open && (
-                <div className="absolute right-0 top-12 z-50 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                // Phone: a fixed box with a 16px gap on both sides (so it can never go off the screen)
+                // From the sm size up: a normal 320px box under the bell
+                <div className="fixed inset-x-4 top-[72px] z-50 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-80">
                     <p className="px-3 py-2 text-sm font-bold text-slate-900">Notifications</p>
 
                     {!data && <p className="p-3 text-sm text-slate-500">Loading...</p>}

@@ -1,17 +1,12 @@
-import Topbar from "@/components/Topbar";
-import Sidebar from "@/components/Sidebar";
 import AuthGuard from "@/components/AuthGuard";
+import DashboardShell from "@/components/DashboardShell";
 
+// This file stays a server component. The part that needs state (the mobile menu)
+// lives in DashboardShell, which is a client component.
 export default function DashboardLayout({ children }) {
     return (
         <AuthGuard>
-            <div className="flex">
-                <Sidebar />
-                <div className="flex-1 min-h-screen bg-slate-100">
-                    <Topbar />
-                    {children}
-                </div>
-            </div>
+            <DashboardShell>{children}</DashboardShell>
         </AuthGuard>
     );
 }
