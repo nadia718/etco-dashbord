@@ -45,10 +45,10 @@ export default function RecentOrders() {
             {orders && orders.length === 0 && <p className="py-6 text-sm text-slate-500">Koi order nahi mila</p>}
 
             {orders && orders.map((order) => (
-                <div key={order.id} className="grid h-11 grid-cols-[85px_1fr_60px_90px_50px] items-center gap-2 border-b border-slate-100 text-[13px]">
+                <div key={order.id} className="grid h-11 grid-cols-[85px_1fr_95px_90px_50px] items-center gap-2 border-b border-slate-100 text-[13px]">
                     <span className="text-slate-500">#{order.order_number}</span>
                     <span>{order.customer_name}</span>
-                    <span className="font-bold">${Number(order.total).toLocaleString()}</span>
+                    <span className="whitespace-nowrap font-bold">$ {Number(order.total).toLocaleString()}</span>
                     <span className={`rounded-full py-1 text-center text-xs font-semibold capitalize ${colors[order.status]}`}>{order.status}</span>
                     <span className="text-right text-xs text-slate-500">{timeAgo(order.created_at)}</span>
                 </div>

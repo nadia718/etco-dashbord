@@ -12,11 +12,11 @@
 |  2. POST   /api/auth/login               -> frontend/app/login/page.js
 |  3. GET    /api/auth/me                  -> AuthGuard.jsx
 |  4. POST   /api/auth/logout              -> Sidebar.jsx (Logout button)
-|  5. GET    /api/dashboard/summary        -> DashboardStats.jsx (the 4 cards on top)
+|  5. GET    /api/dashboard/summary        -> DashboardStats.jsx (the cards on top)
 |  6. GET    /api/dashboard/recent-orders  -> RecentOrders.jsx
 |  7. GET    /api/dashboard/top-products   -> TopProducts.jsx
 |  8. GET    /api/dashboard/sales-overview -> SalesChart.jsx
-|  9. GET    /api/products                 -> Products page (search, page, sort)
+|  9. GET    /api/products                 -> Products page (search, page, sort, filters)
 | 10. GET    /api/categories               -> Categories page list and the Products form dropdown
 | 11. POST   /api/products                 -> Products page "Add" form
 | 12. PUT    /api/products/{id}            -> Products page "Edit" form
@@ -34,17 +34,36 @@
 | 24. PATCH  /api/profile                  -> Profile page: change your own name
 | 25. POST   /api/profile/password         -> Profile page: change your own password
 | 26. GET    /api/orders/pending-count     -> Sidebar.jsx (the badge next to "Orders")
+|
+| NEW (added to match the PDF):
+| 27. GET    /api/products/{id}            -> Products page: one product's detail
+| 28. POST   /api/orders                   -> Orders page "New order" form (uses a transaction)
+| 29. GET    /api/dashboard/recent-activity-> RecentActivity.jsx (latest 5 actions)
+| 30. GET    /api/activity                 -> Activity page: full history (admin only)
+| 31. GET    /api/settings                 -> Settings page (read the preferences)
+| 32. PATCH  /api/settings                 -> Settings page (save the preferences, admin only)
+| 33. GET    /api/reports/export           -> Reports page "Export CSV" button
+| 34. GET    /api/search                   -> GlobalSearch.jsx (top bar search box)
+| 35. GET    /api/notifications            -> NotificationBell.jsx (top bar bell)
 */
+
+// If true, every POST/PUT/PATCH/DELETE must send the header  X-Requested-With: XMLHttpRequest
+// (CSRF protection). Add that header in frontend/lib/api.js BEFORE turning this on.
+define('CSRF_HEADER_REQUIRED', true);
 
 // Settings for the cookie that remembers who is logged in.
 // httponly: JavaScript in the browser cannot read this cookie (protection)
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
+// secure: on HTTPS the cookie is only sent over HTTPS
+$isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $isHttps]);
 session_start();
 
 // CORS: allow the Next.js app (port 3000) to talk to this API (port 8000)
-header('Access-Control-Allow-Origin: http://localhost:3000');
+// For production, set the FRONTEND_ORIGIN environment variable to your real website address
+$allowedOrigin = getenv('FRONTEND_ORIGIN') ?: 'http://localhost:3000';
+header('Access-Control-Allow-Origin: ' . $allowedOrigin);
 header('Access-Control-Allow-Credentials: true');
-header('Access-Control-Allow-Headers: Content-Type');
+header('Access-Control-Allow-Headers: Content-Type, X-Requested-With');
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
 
 // Before the real request, the browser sends an OPTIONS request asking "am I allowed?"
@@ -61,6 +80,14 @@ require __DIR__ . '/../helpers/response.php';  // jsonResponse(): the standard s
 // $path = the address asked for (like /api/auth/login), $method = GET, POST, etc.
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'];
+
+// CSRF guard: a request from another website cannot add a custom header without
+// the browser first asking our permission (CORS), so this blocks forged requests
+if (CSRF_HEADER_REQUIRED && in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+    if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
+        jsonResponse(false, null, 'Invalid request', 403);
+    }
+}
 
 
 // Security guard: if the user is not logged in, answer 401 and stop (nothing below runs)
@@ -99,6 +126,20 @@ function requireAdmin($pdo)
     }
 
     return $user;
+}
+
+// Activity log: writes one line in the activity_logs table ("who did what")
+// If the log fails, the real action must not fail, so the error only goes to the server log
+// NOTE: this function must live HERE (top level), not at the bottom of the file.
+// The routes below stop with exit, so a function written after them would never exist.
+function logActivity($pdo, $userId, $action, $entityType, $entityId = null)
+{
+    try {
+        $stmt = $pdo->prepare('INSERT INTO activity_logs (user_id, action, entity_type, entity_id) VALUES (?, ?, ?, ?)');
+        $stmt->execute([$userId, $action, $entityType, $entityId]);
+    } catch (Throwable $e) {
+        error_log('Activity log failed: ' . $e->getMessage());
+    }
 }
 
 // Product validation: returns the cleaned values, or the errors if something is wrong
@@ -301,7 +342,7 @@ function growthPercent($current, $previous)
     return round(((float) $current - (float) $previous) / (float) $previous * 100, 1);
 }
 
-// Numbers for one time window: orders, revenue, customers and new products
+// Numbers for one time window: orders, revenue, customers, new products and new users
 // $startDaysAgo = how many days ago the window starts, $endDaysAgo = how many days ago it ends
 // Example: (30, 0) = the last 30 days.  (60, 30) = the 30 days before that
 function periodStats($pdo, $startDaysAgo, $endDaysAgo)
@@ -322,7 +363,105 @@ function periodStats($pdo, $startDaysAgo, $endDaysAgo)
                                     WHERE created_at >= DATE_SUB(NOW(), INTERVAL $start DAY)
                                       AND created_at <= DATE_SUB(NOW(), INTERVAL $end DAY)")->fetchColumn();
 
+    $row['users'] = $pdo->query("SELECT COUNT(*) FROM users
+                                 WHERE created_at >= DATE_SUB(NOW(), INTERVAL $start DAY)
+                                   AND created_at <= DATE_SUB(NOW(), INTERVAL $end DAY)")->fetchColumn();
+
     return $row;
+}
+
+// Settings: the values the admin can change. These are the defaults if nothing is saved yet
+function settingDefaults()
+{
+    return [
+        'company_name' => 'ETCO Dashboard',
+        'currency' => 'PKR',
+        'default_period' => '30',
+    ];
+}
+
+// Read all settings: saved values win, the defaults fill the gaps
+function getSettings($pdo)
+{
+    $settings = settingDefaults();
+    $saved = $pdo->query('SELECT setting_key, setting_value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
+
+    foreach ($saved as $key => $value) {
+        if (array_key_exists($key, $settings)) {
+            $settings[$key] = $value;
+        }
+    }
+
+    return $settings;
+}
+
+// Settings validation: only the keys that were sent are checked and saved
+function validateSettings($input)
+{
+    $clean = [];
+    $errors = [];
+
+    if (array_key_exists('company_name', $input)) {
+        $name = is_string($input['company_name']) ? trim($input['company_name']) : '';
+        if ($name === '') {
+            $errors['company_name'] = 'Company name is required';
+        } elseif (mb_strlen($name) > 100) {
+            $errors['company_name'] = 'Company name cannot be longer than 100 characters';
+        } else {
+            $clean['company_name'] = $name;
+        }
+    }
+
+    if (array_key_exists('currency', $input)) {
+        if (is_string($input['currency']) && in_array($input['currency'], ['PKR', 'USD', 'EUR', 'GBP', 'AED'], true)) {
+            $clean['currency'] = $input['currency'];
+        } else {
+            $errors['currency'] = 'Currency must be PKR, USD, EUR, GBP or AED';
+        }
+    }
+
+    if (array_key_exists('default_period', $input)) {
+        $period = (string) $input['default_period'];
+        if (in_array($period, ['7', '30', '90'], true)) {
+            $clean['default_period'] = $period;
+        } else {
+            $errors['default_period'] = 'Default period must be 7, 30 or 90 days';
+        }
+    }
+
+    return [$clean, $errors];
+}
+
+// Report filters (used by the sales report and the CSV export, so the rules are written once)
+// Returns: from, to, group and the errors (empty if everything is fine)
+function reportParams()
+{
+    $from = $_GET['from'] ?? date('Y-01-01');
+    $to = $_GET['to'] ?? date('Y-m-d');
+    $group = $_GET['group'] ?? 'month';
+
+    // Check everything before it goes anywhere near a query
+    $errors = [];
+    if (!isValidDate($from)) {
+        $errors['from'] = 'Enter a valid date (for example 2026-12-31)';
+    }
+    if (!isValidDate($to)) {
+        $errors['to'] = 'Enter a valid date (for example 2026-12-31)';
+    }
+    if (!is_string($group) || !in_array($group, ['day', 'month'], true)) {
+        $errors['group'] = 'Group must be day or month';
+    }
+    if (!$errors && $from > $to) {
+        $errors['to'] = 'The "To" date cannot be before the "From" date';
+    }
+    if (!$errors) {
+        $days = (new DateTime($from))->diff(new DateTime($to))->days;
+        if ($days > 730) {
+            $errors['to'] = 'Choose a period of at most 2 years';
+        }
+    }
+
+    return [$from, $to, $group, $errors];
 }
 
 try {
@@ -338,6 +477,7 @@ try {
     | Returns: only the message "Database connected"
     */
     if ($path === '/api/health') {
+        $pdo->query('SELECT 1');
         jsonResponse(true, null, 'Database connected');
     }
 
@@ -348,17 +488,29 @@ try {
     | Used by: frontend/app/login/page.js (the Sign in button)
     | Method: POST (React sends the email and password)
     | Does: checks the password and starts a session (the "memory" of the login)
+    | Limit: 5 wrong tries in 15 minutes for the same email + IP, then 429
     | Returns: the user's id, name, email, role (never password_hash)
     */
     if ($path === '/api/auth/login' && $method === 'POST') {
         // Read the JSON text sent by React and turn it into a PHP array
         $input = json_decode(file_get_contents('php://input'), true) ?? [];
-        $email = trim($input['email'] ?? '');
-        $password = $input['password'] ?? '';
+        $email = is_string($input['email'] ?? null) ? trim($input['email']) : '';
+        $password = is_string($input['password'] ?? null) ? $input['password'] : '';
 
         // Server-side check: if the email or password is empty, answer 422
         if ($email === '' || $password === '') {
             jsonResponse(false, null, 'Email and password are required', 422);
+        }
+
+        // Rate limit: count the failed tries of this email from this IP in the last 15 minutes
+        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        $attemptEmail = mb_substr($email, 0, 160);
+
+        $tries = $pdo->prepare('SELECT COUNT(*) FROM login_attempts
+                                WHERE email = ? AND ip_address = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)');
+        $tries->execute([$attemptEmail, $ip]);
+        if ((int) $tries->fetchColumn() >= 5) {
+            jsonResponse(false, null, 'Too many failed attempts. Please try again after 15 minutes.', 429);
         }
 
         // Find the user with this email in the database (the ? is replaced by the email)
@@ -366,15 +518,28 @@ try {
         $stmt->execute([$email]);
         $user = $stmt->fetch();
 
+        // If the user does not exist we still do a password check on a fake hash, so the
+        // answer takes the same time and nobody can find out which emails exist
+        $hashToCheck = $user['password_hash'] ?? password_hash('not-a-real-password', PASSWORD_DEFAULT);
+        $passwordOk = password_verify($password, $hashToCheck);
+
         // User not found, wrong password, or disabled user: all get the same answer
-        if (!$user || !password_verify($password, $user['password_hash']) || $user['status'] !== 'active') {
+        if (!$user || !$passwordOk || $user['status'] !== 'active') {
+            $pdo->prepare('INSERT INTO login_attempts (email, ip_address) VALUES (?, ?)')->execute([$attemptEmail, $ip]);
+            // Small cleanup: forget attempts older than one day
+            $pdo->exec('DELETE FROM login_attempts WHERE created_at < DATE_SUB(NOW(), INTERVAL 1 DAY)');
             jsonResponse(false, null, 'Incorrect email or password', 401);
         }
+
+        // Correct login: forget the earlier failed tries of this email + IP
+        $pdo->prepare('DELETE FROM login_attempts WHERE email = ? AND ip_address = ?')->execute([$attemptEmail, $ip]);
 
         // Make a new session id and keep the user's identity in the session
         session_regenerate_id(true);
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['role'] = $user['role'];
+
+        logActivity($pdo, $user['id'], 'auth.login', 'user', (int) $user['id']);
 
         jsonResponse(true, [
             'id' => $user['id'],
@@ -418,37 +583,44 @@ try {
     | Returns: only the message "Logout successful"
     */
     if ($path === '/api/auth/logout' && $method === 'POST') {
+        if (!empty($_SESSION['user_id'])) {
+            logActivity($pdo, (int) $_SESSION['user_id'], 'auth.logout', 'user', (int) $_SESSION['user_id']);
+        }
         $_SESSION = [];
         session_destroy();
         jsonResponse(true, null, 'Logout successful');
     }
 
     /*
-|----------------------------------------------------------------------
-| 5. DASHBOARD SUMMARY (the 4 cards on top)
-|----------------------------------------------------------------------
-| Used by: DashboardStats.jsx
-| Method: GET
-| Login: required
-| React can send: ?days=30   (allowed values: 7, 30, 90. Default: 30)
-| Returns:
-|   orders, products, revenue, customers   (all-time totals)
-|   growth   (percent change of the last N days compared with the N days before;
-|             a value is null when the earlier period had nothing to compare with)
-| Note: revenue does not include cancelled orders
-*/
+    |----------------------------------------------------------------------
+    | 5. DASHBOARD SUMMARY (the cards on top)
+    |----------------------------------------------------------------------
+    | Used by: DashboardStats.jsx
+    | Method: GET
+    | Login: required
+    | React can send: ?days=30   (allowed values: 7, 30, 90. Default: the
+    |                             "default_period" setting, normally 30)
+    | Returns:
+    |   orders, products, users, revenue, customers   (all-time totals)
+    |   growth   (percent change of the last N days compared with the N days before;
+    |             a value is null when the earlier period had nothing to compare with)
+    | Note: revenue does not include cancelled orders
+    */
     if ($path === '/api/dashboard/summary' && $method === 'GET') {
         requireLogin($pdo);
 
-        // Only these periods are allowed. Anything else quietly becomes 30
-        $days = (int) ($_GET['days'] ?? 30);
+        // Only these periods are allowed. Anything else quietly becomes the default
+        $settings = getSettings($pdo);
+        $default = (int) $settings['default_period'];
+        $days = (int) ($_GET['days'] ?? $default);
         if (!in_array($days, [7, 30, 90], true)) {
-            $days = 30;
+            $days = in_array($default, [7, 30, 90], true) ? $default : 30;
         }
 
         // fetchColumn(): takes just one single value from the query
         $orders = $pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn();
         $products = $pdo->query('SELECT COUNT(*) FROM products')->fetchColumn();
+        $users = $pdo->query("SELECT COUNT(*) FROM users WHERE status = 'active'")->fetchColumn();
         $revenue = $pdo->query("SELECT SUM(total) FROM orders WHERE status != 'cancelled'")->fetchColumn();
         $customers = $pdo->query('SELECT COUNT(DISTINCT customer_name) FROM orders')->fetchColumn();
 
@@ -460,12 +632,15 @@ try {
         jsonResponse(true, [
             'orders' => (int) $orders,
             'products' => (int) $products,
+            'users' => (int) $users,
             'revenue' => (float) $revenue,
             'customers' => (int) $customers,
             'days' => $days,
+            'currency' => $settings['currency'],
             'growth' => [
                 'orders' => growthPercent($now['orders'], $before['orders']),
                 'products' => growthPercent($now['products'], $before['products']),
+                'users' => growthPercent($now['users'], $before['users']),
                 'revenue' => growthPercent($now['revenue'], $before['revenue']),
                 'customers' => growthPercent($now['customers'], $before['customers']),
             ],
@@ -524,15 +699,15 @@ try {
     }
 
     /*
-|----------------------------------------------------------------------
-| 8. SALES OVERVIEW (sales by month)
-|----------------------------------------------------------------------
-| Used by: SalesChart.jsx (the chart)
-| Method: GET
-| Login: required
-| React can send: ?year=2025   (allowed: this year and last year. Default: this year)
-| Returns: the 12 months of that year, with each month's sales (no cancelled orders)
-*/
+    |----------------------------------------------------------------------
+    | 8. SALES OVERVIEW (sales by month)
+    |----------------------------------------------------------------------
+    | Used by: SalesChart.jsx (the chart)
+    | Method: GET
+    | Login: required
+    | React can send: ?year=2025   (allowed: this year and last year. Default: this year)
+    | Returns: the 12 months of that year, with each month's sales (no cancelled orders)
+    */
     if ($path === '/api/dashboard/sales-overview' && $method === 'GET') {
         requireLogin($pdo);
 
@@ -564,14 +739,36 @@ try {
 
     /*
     |----------------------------------------------------------------------
+    | 29. RECENT ACTIVITY (latest system activity on the dashboard)
+    |----------------------------------------------------------------------
+    | Used by: RecentActivity.jsx (the "Latest activity" card)
+    | Method: GET
+    | Login: required (staff can see this short list; the full history is admin only)
+    | Returns: the 5 newest log lines (action, entity_type, entity_id, user_name, created_at)
+    */
+    if ($path === '/api/dashboard/recent-activity' && $method === 'GET') {
+        requireLogin($pdo);
+
+        // LEFT JOIN: if the user was removed, the log line still appears (user_name is NULL)
+        $stmt = $pdo->query('SELECT a.id, a.action, a.entity_type, a.entity_id, a.created_at, u.name AS user_name
+                             FROM activity_logs a
+                             LEFT JOIN users u ON u.id = a.user_id
+                             ORDER BY a.created_at DESC, a.id DESC
+                             LIMIT 5');
+        jsonResponse(true, $stmt->fetchAll(), 'OK');
+    }
+
+    /*
+    |----------------------------------------------------------------------
     | 9. PRODUCTS LIST
     |----------------------------------------------------------------------
     | Used by: Products page
     | Method: GET
     | Login: required
-    | React can send: ?search=led&page=2&sort=price_low
+    | React can send: ?search=led&page=2&sort=price_low&category_id=3&status=active&limit=10
     |   sort values: newest, name, price_low, price_high, stock_low
-    | Returns: items (10 products), total, page, pages
+    |   limit: 1 to 100 (default 10)
+    | Returns: items, total, page, pages
     */
     if ($path === '/api/products' && $method === 'GET') {
         requireLogin($pdo);
@@ -580,7 +777,7 @@ try {
         // is_string: if someone sends ?search[]=x, trim() must not crash
         $search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
         $page = max(1, (int) ($_GET['page'] ?? 1));
-        $limit = 10;
+        $limit = min(100, max(1, (int) ($_GET['limit'] ?? 10)));
         $offset = ($page - 1) * $limit;
         $like = '%' . $search . '%';
 
@@ -599,9 +796,27 @@ try {
         }
         $orderBy = $sortable[$sortKey];
 
-        // First count how many products match this search
-        $count = $pdo->prepare('SELECT COUNT(*) FROM products WHERE name LIKE ? OR sku LIKE ?');
-        $count->execute([$like, $like]);
+        // Conditions are added one by one: only the filters that were sent are used
+        $where = ['(p.name LIKE ? OR p.sku LIKE ?)'];
+        $params = [$like, $like];
+
+        $categoryFilter = (int) ($_GET['category_id'] ?? 0);
+        if ($categoryFilter > 0) {
+            $where[] = 'p.category_id = ?';
+            $params[] = $categoryFilter;
+        }
+
+        $statusFilter = $_GET['status'] ?? '';
+        if (is_string($statusFilter) && in_array($statusFilter, ['active', 'inactive'], true)) {
+            $where[] = 'p.status = ?';
+            $params[] = $statusFilter;
+        }
+
+        $whereSql = 'WHERE ' . implode(' AND ', $where);
+
+        // First count how many products match these filters
+        $count = $pdo->prepare("SELECT COUNT(*) FROM products p $whereSql");
+        $count->execute($params);
         $total = (int) $count->fetchColumn();
 
         // Then fetch only one page of products (limit and offset are numbers, so they are safe)
@@ -609,10 +824,10 @@ try {
         $stmt = $pdo->prepare("SELECT p.id, p.category_id, p.name, p.sku, p.price, p.stock, p.status, c.name AS category
                                FROM products p
                                JOIN categories c ON c.id = p.category_id
-                               WHERE p.name LIKE ? OR p.sku LIKE ?
+                               $whereSql
                                ORDER BY $orderBy, p.id DESC
                                LIMIT $limit OFFSET $offset");
-        $stmt->execute([$like, $like]);
+        $stmt->execute($params);
 
         jsonResponse(true, [
             'items' => $stmt->fetchAll(),
@@ -620,6 +835,35 @@ try {
             'page' => $page,
             'pages' => (int) ceil($total / $limit),
         ], 'OK');
+    }
+
+    /*
+    |----------------------------------------------------------------------
+    | 27. PRODUCT DETAIL
+    |----------------------------------------------------------------------
+    | Used by: Products page (opening one product)
+    | Method: GET
+    | Login: required
+    | The id is in the address: /api/products/5
+    */
+    if (preg_match('#^/api/products/(\d+)$#', $path, $matches) && $method === 'GET') {
+        requireLogin($pdo);
+
+        $id = (int) $matches[1];
+
+        $stmt = $pdo->prepare('SELECT p.id, p.category_id, p.name, p.sku, p.price, p.stock, p.status,
+                                      p.created_at, c.name AS category
+                               FROM products p
+                               JOIN categories c ON c.id = p.category_id
+                               WHERE p.id = ?');
+        $stmt->execute([$id]);
+        $product = $stmt->fetch();
+
+        if (!$product) {
+            jsonResponse(false, null, 'Product not found', 404);
+        }
+
+        jsonResponse(true, $product, 'OK');
     }
 
     /*
@@ -663,7 +907,7 @@ try {
     | Returns: the id of the new product. If something is wrong, the error of each field
     */
     if ($path === '/api/products' && $method === 'POST') {
-        requireLogin($pdo);
+        $me = requireLogin($pdo);
 
         $input = json_decode(file_get_contents('php://input'), true) ?? [];
         [$clean, $errors] = validateProduct($pdo, $input);
@@ -675,7 +919,10 @@ try {
         $stmt = $pdo->prepare('INSERT INTO products (category_id, name, sku, price, stock, status) VALUES (?, ?, ?, ?, ?, ?)');
         $stmt->execute([$clean['category_id'], $clean['name'], $clean['sku'], $clean['price'], $clean['stock'], $clean['status']]);
 
-        jsonResponse(true, ['id' => (int) $pdo->lastInsertId()], 'Product created', 201);
+        $newId = (int) $pdo->lastInsertId();
+        logActivity($pdo, $me['id'], 'product.create', 'product', $newId);
+
+        jsonResponse(true, ['id' => $newId], 'Product created', 201);
     }
 
     /*
@@ -688,7 +935,7 @@ try {
     | The id is in the address: /api/products/5
     */
     if (preg_match('#^/api/products/(\d+)$#', $path, $matches) && $method === 'PUT') {
-        requireLogin($pdo);
+        $me = requireLogin($pdo);
 
         $id = (int) $matches[1];
 
@@ -708,6 +955,8 @@ try {
         $stmt = $pdo->prepare('UPDATE products SET category_id = ?, name = ?, sku = ?, price = ?, stock = ?, status = ? WHERE id = ?');
         $stmt->execute([$clean['category_id'], $clean['name'], $clean['sku'], $clean['price'], $clean['stock'], $clean['status'], $id]);
 
+        logActivity($pdo, $me['id'], 'product.update', 'product', $id);
+
         jsonResponse(true, null, 'Product updated');
     }
 
@@ -721,7 +970,7 @@ try {
     | A product that already has orders cannot be deleted
     */
     if (preg_match('#^/api/products/(\d+)$#', $path, $matches) && $method === 'DELETE') {
-        requireAdmin($pdo);
+        $admin = requireAdmin($pdo);
 
         $id = (int) $matches[1];
 
@@ -738,6 +987,9 @@ try {
         }
 
         $pdo->prepare('DELETE FROM products WHERE id = ?')->execute([$id]);
+
+        logActivity($pdo, $admin['id'], 'product.delete', 'product', $id);
+
         jsonResponse(true, null, 'Product deleted');
     }
 
@@ -752,7 +1004,7 @@ try {
     | Returns: the id of the new category. If something is wrong, the error of each field
     */
     if ($path === '/api/categories' && $method === 'POST') {
-        requireLogin($pdo);
+        $me = requireLogin($pdo);
 
         $input = json_decode(file_get_contents('php://input'), true) ?? [];
         [$clean, $errors] = validateCategory($pdo, $input);
@@ -764,7 +1016,10 @@ try {
         $stmt = $pdo->prepare('INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)');
         $stmt->execute([$clean['name'], $clean['slug'], $clean['description']]);
 
-        jsonResponse(true, ['id' => (int) $pdo->lastInsertId()], 'Category created', 201);
+        $newId = (int) $pdo->lastInsertId();
+        logActivity($pdo, $me['id'], 'category.create', 'category', $newId);
+
+        jsonResponse(true, ['id' => $newId], 'Category created', 201);
     }
 
     /*
@@ -777,7 +1032,7 @@ try {
     | The id is in the address: /api/categories/3
     */
     if (preg_match('#^/api/categories/(\d+)$#', $path, $matches) && $method === 'PUT') {
-        requireLogin($pdo);
+        $me = requireLogin($pdo);
 
         $id = (int) $matches[1];
 
@@ -797,6 +1052,8 @@ try {
         $stmt = $pdo->prepare('UPDATE categories SET name = ?, slug = ?, description = ? WHERE id = ?');
         $stmt->execute([$clean['name'], $clean['slug'], $clean['description'], $id]);
 
+        logActivity($pdo, $me['id'], 'category.update', 'category', $id);
+
         jsonResponse(true, null, 'Category updated');
     }
 
@@ -810,7 +1067,7 @@ try {
     | A category that still has products cannot be deleted
     */
     if (preg_match('#^/api/categories/(\d+)$#', $path, $matches) && $method === 'DELETE') {
-        requireAdmin($pdo);
+        $admin = requireAdmin($pdo);
 
         $id = (int) $matches[1];
 
@@ -828,6 +1085,9 @@ try {
         }
 
         $pdo->prepare('DELETE FROM categories WHERE id = ?')->execute([$id]);
+
+        logActivity($pdo, $admin['id'], 'category.delete', 'category', $id);
+
         jsonResponse(true, null, 'Category deleted');
     }
 
@@ -909,6 +1169,128 @@ try {
 
     /*
     |----------------------------------------------------------------------
+    | 28. CREATE AN ORDER (uses a database transaction)
+    |----------------------------------------------------------------------
+    | Used by: the "New order" form on the Orders page
+    | Method: POST
+    | Login: required
+    | React sends: customer_name, items = [{ product_id, quantity }, ...]
+    | A transaction means "all steps succeed, or none of them": the order, its
+    | items and the stock reduction are saved together. If any step fails,
+    | everything is undone, so stock and orders can never go out of sync.
+    | Returns: the id and order_number of the new order
+    */
+    if ($path === '/api/orders' && $method === 'POST') {
+        $me = requireLogin($pdo);
+
+        $input = json_decode(file_get_contents('php://input'), true) ?? [];
+        $customer = is_string($input['customer_name'] ?? null) ? trim($input['customer_name']) : '';
+        $rawItems = $input['items'] ?? [];
+
+        $errors = [];
+        if ($customer === '') {
+            $errors['customer_name'] = 'Customer name is required';
+        } elseif (mb_strlen($customer) > 120) {
+            $errors['customer_name'] = 'Customer name cannot be longer than 120 characters';
+        }
+
+        // $items becomes [product_id => quantity]. The same product twice is added together
+        $items = [];
+        if (!is_array($rawItems) || count($rawItems) === 0) {
+            $errors['items'] = 'Add at least one product';
+        } elseif (count($rawItems) > 50) {
+            $errors['items'] = 'An order can have at most 50 products';
+        } else {
+            foreach ($rawItems as $row) {
+                $pid = is_array($row) ? (int) ($row['product_id'] ?? 0) : 0;
+                $qty = is_array($row) ? ($row['quantity'] ?? 0) : 0;
+
+                if ($pid <= 0 || !is_numeric($qty) || (int) $qty != $qty || $qty < 1 || $qty > 10000) {
+                    $errors['items'] = 'Each item needs a product and a whole quantity between 1 and 10,000';
+                    break;
+                }
+                $items[$pid] = ($items[$pid] ?? 0) + (int) $qty;
+            }
+        }
+
+        if ($errors) {
+            jsonResponse(false, $errors, 'Please correct the errors below', 422);
+        }
+
+        // Always lock the products in the same order (by id), so two orders at the same
+        // time cannot block each other forever (deadlock)
+        ksort($items);
+
+        $orderId = 0;
+        $orderNumber = '';
+
+        $pdo->beginTransaction();
+        try {
+            $lines = [];
+            $subtotal = 0.0;
+
+            foreach ($items as $pid => $qty) {
+                // FOR UPDATE: locks this product row until the transaction ends,
+                // so the stock we read cannot change under us
+                $stmt = $pdo->prepare('SELECT id, name, price, stock, status FROM products WHERE id = ? FOR UPDATE');
+                $stmt->execute([$pid]);
+                $product = $stmt->fetch();
+
+                if (!$product) {
+                    $errors['items'] = "Product #$pid was not found";
+                    break;
+                }
+                if ($product['status'] !== 'active') {
+                    $errors['items'] = $product['name'] . ' is inactive and cannot be ordered';
+                    break;
+                }
+                if ((int) $product['stock'] < $qty) {
+                    $errors['items'] = 'Not enough stock for ' . $product['name'] . ' (available: ' . (int) $product['stock'] . ')';
+                    break;
+                }
+
+                $unitPrice = (float) $product['price'];
+                $lineTotal = round($unitPrice * $qty, 2);
+                $subtotal += $lineTotal;
+                $lines[] = ['product_id' => $pid, 'quantity' => $qty, 'unit_price' => $unitPrice, 'line_total' => $lineTotal];
+            }
+
+            if ($errors) {
+                $pdo->rollBack();
+                jsonResponse(false, $errors, 'Please correct the errors below', 422);
+            }
+
+            $subtotal = round($subtotal, 2);
+            // A random part makes the number hard to guess and practically never repeats
+            $orderNumber = 'ORD-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+
+            $stmt = $pdo->prepare("INSERT INTO orders (user_id, order_number, customer_name, status, subtotal, total)
+                                   VALUES (?, ?, ?, 'pending', ?, ?)");
+            $stmt->execute([$me['id'], $orderNumber, $customer, $subtotal, $subtotal]);
+            $orderId = (int) $pdo->lastInsertId();
+
+            $itemStmt = $pdo->prepare('INSERT INTO order_items (order_id, product_id, quantity, unit_price, line_total) VALUES (?, ?, ?, ?, ?)');
+            $stockStmt = $pdo->prepare('UPDATE products SET stock = stock - ? WHERE id = ?');
+            foreach ($lines as $line) {
+                $itemStmt->execute([$orderId, $line['product_id'], $line['quantity'], $line['unit_price'], $line['line_total']]);
+                $stockStmt->execute([$line['quantity'], $line['product_id']]);
+            }
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;   // the main catch at the bottom logs it and answers "Server error"
+        }
+
+        logActivity($pdo, $me['id'], 'order.create', 'order', $orderId);
+
+        jsonResponse(true, ['id' => $orderId, 'order_number' => $orderNumber], 'Order created', 201);
+    }
+
+    /*
+    |----------------------------------------------------------------------
     | 18. ORDER DETAIL
     |----------------------------------------------------------------------
     | Used by: the detail drawer on the Orders page (when you press the View button)
@@ -959,9 +1341,11 @@ try {
     | Address: /api/orders/3/status
     | React sends: status (for example "processing")
     | Only allowed steps work (see orderTransitions)
+    | When an order is cancelled, its items go back into the product stock
+    | (done in a transaction together with the status change)
     */
     if (preg_match('#^/api/orders/(\d+)/status$#', $path, $matches) && $method === 'PATCH') {
-        requireLogin($pdo);
+        $me = requireLogin($pdo);
 
         $id = (int) $matches[1];
 
@@ -982,12 +1366,36 @@ try {
             jsonResponse(false, null, 'This order cannot be moved to that status', 422);
         }
 
-        $update = $pdo->prepare('UPDATE orders SET status = ? WHERE id = ? AND status = ?');
-        $update->execute([$newStatus, $id, $order['status']]);
+        $pdo->beginTransaction();
+        try {
+            // "AND status = ?": if someone else changed it a moment ago, nothing is updated
+            $update = $pdo->prepare('UPDATE orders SET status = ? WHERE id = ? AND status = ?');
+            $update->execute([$newStatus, $id, $order['status']]);
 
-        if ($update->rowCount() === 0) {
-            jsonResponse(false, null, 'This order was just changed by someone else. Please refresh.', 409);
+            if ($update->rowCount() === 0) {
+                $pdo->rollBack();
+                jsonResponse(false, null, 'This order was just changed by someone else. Please refresh.', 409);
+            }
+
+            // Cancelled: put the pieces back into stock
+            if ($newStatus === 'cancelled') {
+                $items = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ?');
+                $items->execute([$id]);
+                $restore = $pdo->prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
+                foreach ($items->fetchAll() as $item) {
+                    $restore->execute([(int) $item['quantity'], (int) $item['product_id']]);
+                }
+            }
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
         }
+
+        logActivity($pdo, $me['id'], 'order.status_' . $newStatus, 'order', $id);
 
         jsonResponse(true, ['status' => $newStatus], 'Status updated');
     }
@@ -1042,7 +1450,7 @@ try {
     | The password is scrambled with password_hash before it is saved
     */
     if ($path === '/api/users' && $method === 'POST') {
-        requireAdmin($pdo);
+        $admin = requireAdmin($pdo);
 
         $input = json_decode(file_get_contents('php://input'), true) ?? [];
         [$clean, $errors] = validateUser($pdo, $input, true);
@@ -1056,7 +1464,10 @@ try {
         $stmt = $pdo->prepare('INSERT INTO users (name, email, password_hash, role, status) VALUES (?, ?, ?, ?, ?)');
         $stmt->execute([$clean['name'], $clean['email'], $hash, $clean['role'], $clean['status']]);
 
-        jsonResponse(true, ['id' => (int) $pdo->lastInsertId()], 'User created', 201);
+        $newId = (int) $pdo->lastInsertId();
+        logActivity($pdo, $admin['id'], 'user.create', 'user', $newId);
+
+        jsonResponse(true, ['id' => $newId], 'User created', 201);
     }
 
     /*
@@ -1098,6 +1509,10 @@ try {
         $stmt = $pdo->prepare('UPDATE users SET name = ?, role = ?, status = ? WHERE id = ?');
         $stmt->execute([$clean['name'], $clean['role'], $clean['status'], $id]);
 
+        // A status change (disable / enable) is worth its own line in the log
+        $action = $clean['status'] !== $current['status'] ? 'user.status_' . $clean['status'] : 'user.update';
+        logActivity($pdo, $admin['id'], $action, 'user', $id);
+
         jsonResponse(true, null, 'User updated');
     }
 
@@ -1121,30 +1536,7 @@ try {
     if ($path === '/api/reports/sales' && $method === 'GET') {
         requireLogin($pdo);
 
-        $from = $_GET['from'] ?? date('Y-01-01');
-        $to = $_GET['to'] ?? date('Y-m-d');
-        $group = $_GET['group'] ?? 'month';
-
-        // Check everything before it goes anywhere near a query
-        $errors = [];
-        if (!isValidDate($from)) {
-            $errors['from'] = 'Enter a valid date (for example 2026-12-31)';
-        }
-        if (!isValidDate($to)) {
-            $errors['to'] = 'Enter a valid date (for example 2026-12-31)';
-        }
-        if (!in_array($group, ['day', 'month'], true)) {
-            $errors['group'] = 'Group must be day or month';
-        }
-        if (!$errors && $from > $to) {
-            $errors['to'] = 'The "To" date cannot be before the "From" date';
-        }
-        if (!$errors) {
-            $days = (new DateTime($from))->diff(new DateTime($to))->days;
-            if ($days > 730) {
-                $errors['to'] = 'Choose a period of at most 2 years';
-            }
-        }
+        [$from, $to, $group, $errors] = reportParams();
         if ($errors) {
             jsonResponse(false, $errors, 'Please correct the errors below', 422);
         }
@@ -1209,6 +1601,49 @@ try {
 
     /*
     |----------------------------------------------------------------------
+    | 33. EXPORT THE SALES REPORT AS CSV
+    |----------------------------------------------------------------------
+    | Used by: the "Export CSV" button on the Reports page
+    | Method: GET
+    | Login: required
+    | Same filters as the sales report: ?from=...&to=...&group=month
+    | Returns: a CSV file (period, orders, sales) that opens in Excel
+    | Note: this answers with a file, not with JSON. The frontend can open this
+    |       address in a new tab, or fetch it with credentials and save the blob
+    */
+    if ($path === '/api/reports/export' && $method === 'GET') {
+        requireLogin($pdo);
+
+        [$from, $to, $group, $errors] = reportParams();
+        if ($errors) {
+            jsonResponse(false, $errors, 'Please correct the errors below', 422);
+        }
+
+        $format = $group === 'day' ? '%Y-%m-%d' : '%Y-%m';
+        $stmt = $pdo->prepare("SELECT DATE_FORMAT(created_at, '$format') AS period,
+                                      COUNT(*) AS orders,
+                                      SUM(total) AS sales
+                               FROM orders
+                               WHERE status != 'cancelled' AND created_at >= ? AND created_at <= ?
+                               GROUP BY period
+                               ORDER BY period ASC");
+        $stmt->execute([$from . ' 00:00:00', $to . ' 23:59:59']);
+
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="sales-report-' . $from . '-to-' . $to . '.csv"');
+
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");   // a small marker so Excel reads the file as UTF-8
+        fputcsv($out, ['Period', 'Orders', 'Sales']);
+        foreach ($stmt->fetchAll() as $r) {
+            fputcsv($out, [$r['period'], (int) $r['orders'], (float) $r['sales']]);
+        }
+        fclose($out);
+        exit;
+    }
+
+    /*
+    |----------------------------------------------------------------------
     | 24. PROFILE: CHANGE YOUR OWN NAME
     |----------------------------------------------------------------------
     | Used by: the "Name" form on the Profile page
@@ -1222,7 +1657,7 @@ try {
         $me = requireLogin($pdo);
 
         $input = json_decode(file_get_contents('php://input'), true) ?? [];
-        $name = trim($input['name'] ?? '');
+        $name = is_string($input['name'] ?? null) ? trim($input['name']) : '';
 
         if ($name === '') {
             jsonResponse(false, ['name' => 'Name is required'], 'Please correct the errors below', 422);
@@ -1232,6 +1667,8 @@ try {
         }
 
         $pdo->prepare('UPDATE users SET name = ? WHERE id = ?')->execute([$name, $me['id']]);
+
+        logActivity($pdo, $me['id'], 'profile.update', 'user', (int) $me['id']);
 
         jsonResponse(true, ['name' => $name], 'Name updated');
     }
@@ -1288,18 +1725,20 @@ try {
         // A new session id: the old login ticket stops working, but this user stays logged in
         session_regenerate_id(true);
 
+        logActivity($pdo, $me['id'], 'profile.password_change', 'user', (int) $me['id']);
+
         jsonResponse(true, null, 'Password changed');
     }
 
     /*
-|----------------------------------------------------------------------
-| 26. PENDING ORDERS COUNT
-|----------------------------------------------------------------------
-| Used by: Sidebar.jsx (the red badge next to "Orders")
-| Method: GET
-| Login: required
-| Returns: pending (how many orders are still waiting to be handled)
-*/
+    |----------------------------------------------------------------------
+    | 26. PENDING ORDERS COUNT
+    |----------------------------------------------------------------------
+    | Used by: Sidebar.jsx (the red badge next to "Orders")
+    | Method: GET
+    | Login: required
+    | Returns: pending (how many orders are still waiting to be handled)
+    */
     if ($path === '/api/orders/pending-count' && $method === 'GET') {
         requireLogin($pdo);
 
@@ -1307,6 +1746,188 @@ try {
         $pending = $pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'pending'")->fetchColumn();
 
         jsonResponse(true, ['pending' => (int) $pending], 'OK');
+    }
+
+    /*
+    |----------------------------------------------------------------------
+    | 30. ACTIVITY LOG: FULL HISTORY (admin only)
+    |----------------------------------------------------------------------
+    | Used by: the Activity page
+    | Method: GET
+    | Login: required, and the role must be admin (staff get 403)
+    | React can send (all optional):
+    |   ?entity_type=product   only this kind of record (product, order, user, category)
+    |   ?user_id=3             only the actions of this user
+    |   ?page=2
+    | Returns: items (20 log lines), total, page, pages
+    */
+    if ($path === '/api/activity' && $method === 'GET') {
+        requireAdmin($pdo);
+
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $limit = 20;
+        $offset = ($page - 1) * $limit;
+
+        $where = [];
+        $params = [];
+
+        // Only plain lowercase words are accepted (like "product"), anything else is ignored
+        $entityType = $_GET['entity_type'] ?? '';
+        if (is_string($entityType) && preg_match('/^[a-z_]{1,40}$/', $entityType)) {
+            $where[] = 'a.entity_type = ?';
+            $params[] = $entityType;
+        }
+
+        $userFilter = (int) ($_GET['user_id'] ?? 0);
+        if ($userFilter > 0) {
+            $where[] = 'a.user_id = ?';
+            $params[] = $userFilter;
+        }
+
+        $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        $count = $pdo->prepare("SELECT COUNT(*) FROM activity_logs a $whereSql");
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+
+        $stmt = $pdo->prepare("SELECT a.id, a.user_id, u.name AS user_name, a.action, a.entity_type, a.entity_id, a.created_at
+                               FROM activity_logs a
+                               LEFT JOIN users u ON u.id = a.user_id
+                               $whereSql
+                               ORDER BY a.created_at DESC, a.id DESC
+                               LIMIT $limit OFFSET $offset");
+        $stmt->execute($params);
+
+        jsonResponse(true, [
+            'items' => $stmt->fetchAll(),
+            'total' => $total,
+            'page' => $page,
+            'pages' => (int) ceil($total / $limit),
+        ], 'OK');
+    }
+
+    /*
+    |----------------------------------------------------------------------
+    | 31. SETTINGS: READ
+    |----------------------------------------------------------------------
+    | Used by: the Settings page (and anywhere that shows the company name or currency)
+    | Method: GET
+    | Login: required (admin or staff)
+    | Returns: company_name, currency, default_period
+    */
+    if ($path === '/api/settings' && $method === 'GET') {
+        requireLogin($pdo);
+
+        jsonResponse(true, getSettings($pdo), 'OK');
+    }
+
+    /*
+    |----------------------------------------------------------------------
+    | 32. SETTINGS: SAVE (admin only)
+    |----------------------------------------------------------------------
+    | Used by: the Settings page "Save" button
+    | Method: PATCH
+    | Login: required, and the role must be admin (staff get 403)
+    | React sends: any of company_name, currency, default_period
+    */
+    if ($path === '/api/settings' && $method === 'PATCH') {
+        $admin = requireAdmin($pdo);
+
+        $input = json_decode(file_get_contents('php://input'), true) ?? [];
+        [$clean, $errors] = validateSettings(is_array($input) ? $input : []);
+
+        if ($errors) {
+            jsonResponse(false, $errors, 'Please correct the errors below', 422);
+        }
+        if (!$clean) {
+            jsonResponse(false, null, 'Nothing to update', 422);
+        }
+
+        // ON DUPLICATE KEY UPDATE: if the setting exists, change it, otherwise add it
+        $stmt = $pdo->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)
+                               ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)');
+        foreach ($clean as $key => $value) {
+            $stmt->execute([$key, $value]);
+        }
+
+        logActivity($pdo, $admin['id'], 'settings.update', 'settings', null);
+
+        jsonResponse(true, getSettings($pdo), 'Settings saved');
+    }
+
+    /*
+|----------------------------------------------------------------------
+| 34. GLOBAL SEARCH (top bar search box)
+|----------------------------------------------------------------------
+| Used by: GlobalSearch.jsx
+| Method: GET   Login: required
+| React sends: ?q=led   (at least 2 characters)
+| Returns: products, orders, categories (and users, admin only), 5 each
+*/
+    if ($path === '/api/search' && $method === 'GET') {
+        $me = requireLogin($pdo);
+
+        $q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+        $result = ['products' => [], 'orders' => [], 'categories' => [], 'users' => []];
+
+        if (mb_strlen($q) >= 2 && mb_strlen($q) <= 60) {
+            $like = '%' . $q . '%';
+
+            $stmt = $pdo->prepare('SELECT id, name, sku FROM products WHERE name LIKE ? OR sku LIKE ? ORDER BY name ASC LIMIT 5');
+            $stmt->execute([$like, $like]);
+            $result['products'] = $stmt->fetchAll();
+
+            $stmt = $pdo->prepare('SELECT id, order_number, customer_name FROM orders
+                                   WHERE order_number LIKE ? OR customer_name LIKE ?
+                                   ORDER BY created_at DESC, id DESC LIMIT 5');
+            $stmt->execute([$like, $like]);
+            $result['orders'] = $stmt->fetchAll();
+
+            $stmt = $pdo->prepare('SELECT id, name FROM categories WHERE name LIKE ? ORDER BY name ASC LIMIT 5');
+            $stmt->execute([$like]);
+            $result['categories'] = $stmt->fetchAll();
+
+            // Users are private: only an admin can find them
+            if ($me['role'] === 'admin') {
+                $stmt = $pdo->prepare('SELECT id, name, email FROM users WHERE name LIKE ? OR email LIKE ? ORDER BY name ASC LIMIT 5');
+                $stmt->execute([$like, $like]);
+                $result['users'] = $stmt->fetchAll();
+            }
+        }
+
+        jsonResponse(true, $result, 'OK');
+    }
+
+    /*
+    |----------------------------------------------------------------------
+    | 35. NOTIFICATIONS (the bell in the top bar)
+    |----------------------------------------------------------------------
+    | Used by: NotificationBell.jsx
+    | Method: GET   Login: required
+    | Returns: count (badge number), pending_orders (latest 5), low_stock (5 lowest)
+    */
+    if ($path === '/api/notifications' && $method === 'GET') {
+        requireLogin($pdo);
+
+        $lowLimit = 5;   // a product with this much stock or less is "low"
+
+        $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'pending'")->fetchColumn();
+        $pending = $pdo->query("SELECT id, order_number, customer_name, total, created_at
+                                FROM orders WHERE status = 'pending'
+                                ORDER BY created_at DESC, id DESC LIMIT 5")->fetchAll();
+
+        $lowCount = (int) $pdo->query("SELECT COUNT(*) FROM products WHERE status = 'active' AND stock <= $lowLimit")->fetchColumn();
+        $low = $pdo->query("SELECT id, name, sku, stock FROM products
+                            WHERE status = 'active' AND stock <= $lowLimit
+                            ORDER BY stock ASC, id ASC LIMIT 5")->fetchAll();
+
+        jsonResponse(true, [
+            'count' => $pendingCount + $lowCount,
+            'pending_count' => $pendingCount,
+            'low_stock_count' => $lowCount,
+            'pending_orders' => $pending,
+            'low_stock' => $low,
+        ], 'OK');
     }
 
     // If none of the routes above matched, we end up here

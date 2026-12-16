@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { FaHouse, FaBox, FaTableCellsLarge, FaCartShopping, FaUserGroup, FaChartSimple, FaGear, FaUser, FaArrowRightFromBracket } from "react-icons/fa6";
+import { FaHouse, FaBox, FaTableCellsLarge, FaCartShopping, FaUserGroup, FaChartSimple, FaGear, FaUser, FaArrowRightFromBracket, FaClockRotateLeft } from "react-icons/fa6";
 import { api } from "@/lib/api";
 import { useUser } from "@/components/UserContext";
 
@@ -16,6 +16,7 @@ const menu = [
     { name: "Orders", href: "/orders", icon: FaCartShopping, pendingBadge: true },
     { name: "Users", href: "/users", icon: FaUserGroup, adminOnly: true },
     { name: "Reports", href: "/reports", icon: FaChartSimple },
+    { name: "Activity", href: "/activity", icon: FaClockRotateLeft },
     { name: "Settings", href: "/settings", icon: FaGear },
     { name: "Profile", href: "/profile", icon: FaUser },
 ];

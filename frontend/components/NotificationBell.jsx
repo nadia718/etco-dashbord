@@ -1,0 +1,115 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Bell } from "lucide-react";
+import { api } from "@/lib/api";
+import { timeAgo } from "@/lib/activity";
+
+export default function NotificationBell() {
+    const router = useRouter();
+    const boxRef = useRef(null);
+    const [data, setData] = useState(null);
+    const [open, setOpen] = useState(false);
+
+    // Load now, and again every 60 seconds
+    useEffect(() => {
+        let cancelled = false;
+        function load() {
+            api("/api/notifications")
+                .then((result) => {
+                    if (!cancelled && result.success) setData(result.data);
+                })
+                .catch(() => { });
+        }
+        load();
+        const timer = setInterval(load, 60000);
+        return () => {
+            cancelled = true;
+            clearInterval(timer);
+        };
+    }, []);
+
+    useEffect(() => {
+        function onClick(e) {
+            if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false);
+        }
+        document.addEventListener("mousedown", onClick);
+        return () => document.removeEventListener("mousedown", onClick);
+    }, []);
+
+    function go(href) {
+        setOpen(false);
+        router.push(href);
+    }
+
+    const count = data?.count || 0;
+    const empty = data && data.pending_orders.length === 0 && data.low_stock.length === 0;
+
+    return (
+        <div ref={boxRef} className="relative">
+            <button
+                onClick={() => setOpen(!open)}
+                aria-label={`Notifications (${count})`}
+                className="relative p-2 text-slate-900"
+            >
+                <Bell size={24} />
+                {count > 0 && (
+                    <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">
+                        {count > 99 ? "99+" : count}
+                    </span>
+                )}
+            </button>
+
+            {open && (
+                <div className="absolute right-0 top-12 z-50 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                    <p className="px-3 py-2 text-sm font-bold text-slate-900">Notifications</p>
+
+                    {!data && <p className="p-3 text-sm text-slate-500">Loading...</p>}
+                    {empty && <p className="p-3 text-sm text-slate-500">You are all caught up</p>}
+
+                    {data && data.pending_orders.length > 0 && (
+                        <div className="mb-1">
+                            <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase text-slate-400">
+                                Pending orders ({data.pending_count})
+                            </p>
+                            {data.pending_orders.map((o) => (
+                                <button
+                                    key={o.id}
+                                    onClick={() => go(`/orders?search=${encodeURIComponent(o.order_number)}`)}
+                                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"
+                                >
+                                    <span>
+                                        <span className="block font-semibold text-slate-900">{o.order_number}</span>
+                                        <span className="text-xs text-slate-500">{o.customer_name}</span>
+                                    </span>
+                                    <span className="text-xs text-slate-500">{timeAgo(o.created_at)}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {data && data.low_stock.length > 0 && (
+                        <div>
+                            <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase text-slate-400">
+                                Low stock ({data.low_stock_count})
+                            </p>
+                            {data.low_stock.map((p) => (
+                                <button
+                                    key={p.id}
+                                    onClick={() => go(`/products?search=${encodeURIComponent(p.sku)}`)}
+                                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"
+                                >
+                                    <span className="font-semibold text-slate-900">{p.name}</span>
+                                    <span className={`text-xs font-bold ${p.stock === 0 ? "text-red-600" : "text-orange-600"}`}>
+                                        {p.stock === 0 ? "Out of stock" : `${p.stock} left`}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}

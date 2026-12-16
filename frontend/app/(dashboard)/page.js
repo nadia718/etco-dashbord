@@ -5,6 +5,7 @@ import RecentOrders from "@/components/RecentOrders";
 import TopProducts from "@/components/TopProducts";
 import WebsiteAnalytics from "@/components/WebsiteAnalytics";
 import OurUsers from "@/components/OurUsers";
+import RecentActivity from "@/components/RecentActivity";
 
 export default function DashboardPage() {
   return (
@@ -25,6 +26,10 @@ export default function DashboardPage() {
         <TopProducts />
         <Suspense><WebsiteAnalytics /></Suspense>
         <Suspense><OurUsers /></Suspense>
+      </div>
+
+      <div className="mt-4">
+        <RecentActivity />
       </div>
     </main>
   );

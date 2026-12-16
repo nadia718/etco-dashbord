@@ -1,0 +1,38 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { FaClockRotateLeft } from "react-icons/fa6";
+import { api } from "@/lib/api";
+import { describeAction, timeAgo } from "@/lib/activity";
+
+export default function RecentActivity() {
+    const [items, setItems] = useState(null);
+
+    useEffect(() => {
+        api("/api/dashboard/recent-activity")
+            .then((result) => setItems(result.success ? result.data : []))
+            .catch(() => setItems([]));
+    }, []);
+
+    return (
+        <div className="h-full rounded-xl border border-slate-200/70 bg-white/80 p-5 text-slate-900 shadow-sm">
+            <h2 className="mb-3 flex items-center gap-3 text-lg font-bold">
+                <FaClockRotateLeft className="text-blue-600" />
+                <span>Latest Activity</span>
+            </h2>
+
+            {items === null && <p className="py-6 text-sm text-slate-500">Loading...</p>}
+            {items && items.length === 0 && <p className="py-6 text-sm text-slate-500">No activity yet</p>}
+
+            {items && items.map((item) => (
+                <div key={item.id} className="flex items-center justify-between border-b border-slate-100 py-3 text-[13px]">
+                    <div>
+                        <p className="font-semibold">{describeAction(item.action, item.entity_type, item.entity_id)}</p>
+                        <p className="text-xs text-slate-500">by {item.user_name || "Removed user"}</p>
+                    </div>
+                    <span className="text-xs text-slate-500">{timeAgo(item.created_at)}</span>
+                </div>
+            ))}
+        </div>
+    );
+}
