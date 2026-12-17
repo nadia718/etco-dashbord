@@ -17,7 +17,7 @@ const menu = [
     { name: "Orders", href: "/orders", icon: FaCartShopping, pendingBadge: true },
     { name: "Users", href: "/users", icon: FaUserGroup, adminOnly: true },
     { name: "Reports", href: "/reports", icon: FaChartSimple },
-    { name: "Activity", href: "/activity", icon: FaClockRotateLeft },
+    { name: "Activity", href: "/activity", icon: FaClockRotateLeft, adminOnly: true },
     { name: "Settings", href: "/settings", icon: FaGear },
     { name: "Profile", href: "/profile", icon: FaUser },
 ];
@@ -76,8 +76,13 @@ export default function Sidebar({ open = false, onClose = () => { } }) {
     const visibleMenu = menu.filter((item) => !item.adminOnly || user?.role === "admin");
 
     async function handleLogout() {
-        await api("/api/auth/logout", { method: "POST" });
-        router.replace("/login");
+        onClose();
+        try {
+            await api("/api/auth/logout", { method: "POST" });
+        } finally {
+            // Even if the request fails, go to the login page (AuthGuard will check again)
+            router.replace("/login");
+        }
     }
 
     return (
@@ -88,11 +93,11 @@ export default function Sidebar({ open = false, onClose = () => { } }) {
             {/*
               Phones and tablets: a fixed panel that slides in from the left.
               When it is closed it is "invisible", so the Tab key cannot reach the hidden links.
-              Large screens (lg): a normal sidebar next to the page, always visible.
+              Large screens (lg): a sidebar next to the page that stays in place while the page scrolls.
             */}
             <aside
                 id="main-menu"
-                className={`fixed inset-y-0 left-0 z-40 w-60 overflow-y-auto bg-[#1a263a] text-slate-200 transition-transform duration-200 lg:static lg:min-h-screen lg:shrink-0 lg:translate-x-0 lg:overflow-visible lg:visible ${open ? "translate-x-0" : "invisible -translate-x-full"
+                className={`fixed inset-y-0 left-0 z-40 w-60 overflow-y-auto bg-[#1a263a] text-slate-200 transition-[transform,visibility] duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 lg:visible ${open ? "translate-x-0" : "invisible -translate-x-full"
                     }`}
             >
                 <div className="flex items-center justify-between pr-4">
@@ -116,6 +121,7 @@ export default function Sidebar({ open = false, onClose = () => { } }) {
                                 key={item.name}
                                 href={item.href}
                                 onClick={onClose}
+                                aria-current={active ? "page" : undefined}
                                 className={`flex h-[50px] items-center gap-6 rounded-r-xl px-6 text-sm ${active ? "bg-blue-600 text-white" : "hover:bg-white/10"}`}
                             >
                                 <Icon size={20} />

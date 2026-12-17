@@ -17,22 +17,24 @@ export default function DashboardOverview() {
 
     return (
         <>
-            <div className="mb-6 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                    <ChartColumn size={44} strokeWidth={4} className="text-blue-600" />
+            {/* On a phone the title is above and the dropdown is below it. From a small tablet up they are in one row */}
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3 sm:gap-4">
+                    {/* The h-/w- classes override the size prop, so the icon is smaller on a phone */}
+                    <ChartColumn size={44} strokeWidth={4} className="h-8 w-8 shrink-0 text-blue-600 sm:h-11 sm:w-11" />
                     <div>
-                        <h1 className="text-3xl font-bold text-slate-900">Dashboard</h1>
+                        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Dashboard</h1>
                         <p className="text-sm text-slate-600">Welcome back, Admin! Here&apos;s what&apos;s happening today.</p>
                     </div>
                 </div>
 
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                     <Calendar size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-700" />
                     <select
                         value={days}
                         onChange={(event) => setDays(Number(event.target.value))}
                         aria-label="Choose a period"
-                        className="cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-11 pr-10 text-sm font-semibold text-slate-700"
+                        className="w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-11 pr-10 text-sm font-semibold text-slate-700 sm:w-auto"
                     >
                         {PERIODS.map((period) => (
                             <option key={period.days} value={period.days}>

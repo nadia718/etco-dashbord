@@ -89,13 +89,13 @@ export default function ProfilePage() {
     }
 
     if (!user) {
-        return <main className="p-8 text-slate-500">Loading...</main>;
+        return <main className="p-4 text-slate-500 sm:p-6 lg:p-8">Loading...</main>;
     }
 
     return (
-        <main className="p-8">
+        <main className="p-4 sm:p-6 lg:p-8">
             <div className="mb-6">
-                <h1 className="text-3xl font-bold text-slate-900">Profile</h1>
+                <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Profile</h1>
                 <p className="text-sm text-slate-600">Manage your own account</p>
             </div>
 
@@ -110,10 +110,11 @@ export default function ProfilePage() {
             )}
 
             {/* Name form */}
-            <form onSubmit={handleSaveName} className="mb-6 max-w-2xl rounded-2xl bg-white p-6 shadow-sm">
+            <form onSubmit={handleSaveName} className="mb-6 max-w-2xl rounded-2xl bg-white p-4 shadow-sm sm:p-6">
                 <h2 className="mb-4 text-lg font-bold text-slate-900">Your details</h2>
 
-                <div className="grid grid-cols-2 gap-4">
+                {/* 1 column on a phone, 2 columns from a small tablet up */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label htmlFor="profile-email" className="mb-1 block text-sm font-semibold text-slate-700">
                             Email
@@ -138,7 +139,7 @@ export default function ProfilePage() {
                         />
                     </div>
 
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
                         <label htmlFor="profile-name" className="mb-1 block text-sm font-semibold text-slate-700">
                             Name
                         </label>
@@ -156,7 +157,7 @@ export default function ProfilePage() {
                     <button
                         type="submit"
                         disabled={savingName}
-                        className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                        className="w-full rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60 sm:w-auto"
                     >
                         {savingName ? "Saving..." : "Save name"}
                     </button>
@@ -164,7 +165,7 @@ export default function ProfilePage() {
             </form>
 
             {/* Password form */}
-            <form onSubmit={handleChangePassword} className="max-w-2xl rounded-2xl bg-white p-6 shadow-sm">
+            <form onSubmit={handleChangePassword} className="max-w-2xl rounded-2xl bg-white p-4 shadow-sm sm:p-6">
                 <h2 className="mb-4 text-lg font-bold text-slate-900">Change password</h2>
 
                 {/*
@@ -183,8 +184,8 @@ export default function ProfilePage() {
                     className="sr-only"
                 />
 
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="col-span-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
                         <label htmlFor="current-password" className="mb-1 block text-sm font-semibold text-slate-700">
                             Current password
                         </label>
@@ -234,7 +235,7 @@ export default function ProfilePage() {
                     <button
                         type="submit"
                         disabled={savingPassword}
-                        className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                        className="w-full rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60 sm:w-auto"
                     >
                         {savingPassword ? "Saving..." : "Change password"}
                     </button>

@@ -15,13 +15,14 @@ const statusColors = {
 
 const money = (n) => `$${Number(n).toLocaleString()}`;
 
-const inputClass = "h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500";
+// w-full: on a phone every filter takes the full width. sm:w-auto: on a bigger screen it shrinks to its content
+const inputClass = "h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 sm:w-auto";
 
 function SummaryCard({ title, value }) {
     return (
-        <div className="rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5">
             <p className="text-sm text-slate-500">{title}</p>
-            <p className="mt-1 text-2xl font-bold">{value}</p>
+            <p className="mt-1 text-xl font-bold sm:text-2xl">{value}</p>
         </div>
     );
 }
@@ -77,10 +78,11 @@ export default function ReportsPage() {
     }
 
     return (
-        <main className="p-8 text-slate-900">
-            <div className="mb-6 flex items-center justify-between">
+        <main className="p-4 text-slate-900 sm:p-6 lg:p-8">
+            {/* Top part: on a phone the title is above and the button is below it */}
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">Reports</h1>
+                    <h1 className="text-2xl font-bold sm:text-3xl">Reports</h1>
                     <p className="text-sm text-slate-600">
                         {result ? `Figures from ${result.from} to ${result.to}` : "View your sales by date."}
                     </p>
@@ -89,27 +91,27 @@ export default function ReportsPage() {
                 <button
                     onClick={downloadCsv}
                     disabled={!result || result.series.length === 0}
-                    className="flex h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold disabled:opacity-40"
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold disabled:opacity-40 sm:w-auto"
                 >
                     <Download size={18} /> Download CSV
                 </button>
             </div>
 
             {/* Filters */}
-            <div className="mb-6 flex flex-wrap items-start gap-4 rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
-                <label className="block text-sm">
+            <div className="mb-6 flex flex-wrap items-start gap-4 rounded-xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5">
+                <label className="block w-full text-sm sm:w-auto">
                     <span className="mb-1 block font-semibold text-slate-700">From (date)</span>
                     <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputClass} />
                     {errors.from && <span className="mt-1 block text-xs text-red-600">{errors.from}</span>}
                 </label>
 
-                <label className="block text-sm">
+                <label className="block w-full text-sm sm:w-auto">
                     <span className="mb-1 block font-semibold text-slate-700">To (date)</span>
                     <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputClass} />
                     {errors.to && <span className="mt-1 block max-w-xs text-xs text-red-600">{errors.to}</span>}
                 </label>
 
-                <label className="block text-sm">
+                <label className="block w-full text-sm sm:w-auto">
                     <span className="mb-1 block font-semibold text-slate-700">Group</span>
                     <select value={group} onChange={(e) => setGroup(e.target.value)} className={inputClass}>
                         <option value="month">By month</option>
@@ -118,12 +120,13 @@ export default function ReportsPage() {
                 </label>
 
                 {(from || to) && (
+                    // sm:mt-6 lines the button up with the boxes (which have a label above them) only when the filters are in one row
                     <button
                         onClick={() => {
                             setFrom("");
                             setTo("");
                         }}
-                        className="mt-6 h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold"
+                        className="h-11 w-full rounded-lg border border-slate-300 px-4 text-sm font-semibold sm:mt-6 sm:w-auto"
                     >
                         Clear dates
                     </button>
@@ -135,8 +138,8 @@ export default function ReportsPage() {
 
             {result && (
                 <>
-                    {/* The four numbers */}
-                    <div className="mb-6 grid grid-cols-4 gap-4">
+                    {/* The four numbers: 2 per row on a phone and a tablet, 4 on a laptop */}
+                    <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                         <SummaryCard title="Total Orders" value={result.summary.orders.toLocaleString()} />
                         <SummaryCard title="Revenue" value={money(result.summary.revenue)} />
                         <SummaryCard title="Average Order" value={money(result.summary.average_order)} />
@@ -144,7 +147,7 @@ export default function ReportsPage() {
                     </div>
 
                     {/* Chart */}
-                    <div className="mb-6 rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
+                    <div className="mb-6 rounded-xl border border-slate-200/70 bg-white p-3 shadow-sm sm:p-5">
                         <h2 className="mb-4 text-lg font-bold">Sales</h2>
 
                         {result.series.length === 0 ? (
@@ -153,7 +156,8 @@ export default function ReportsPage() {
                             <ResponsiveContainer width="100%" height={260}>
                                 <BarChart data={result.series} margin={{ left: -10, right: 10 }}>
                                     <CartesianGrid stroke="#e8ecf5" vertical={false} />
-                                    <XAxis dataKey="period" tickLine={false} tick={{ fontSize: 12 }} />
+                                    {/* minTickGap: when there is little space (a phone, or "By day"), some labels are skipped so they do not overlap */}
+                                    <XAxis dataKey="period" tickLine={false} tick={{ fontSize: 12 }} minTickGap={16} />
                                     <YAxis
                                         tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : v)}
                                         axisLine={false}
@@ -168,34 +172,37 @@ export default function ReportsPage() {
                     </div>
 
                     {/* Table by status */}
-                    <div className="rounded-xl border border-slate-200/70 bg-white/80 p-5 shadow-sm">
+                    <div className="rounded-xl border border-slate-200/70 bg-white/80 p-3 shadow-sm sm:p-5">
                         <h2 className="mb-2 text-lg font-bold">By status</h2>
 
                         {result.by_status.length === 0 ? (
                             <p className="py-4 text-sm text-slate-500">There are no orders in this period.</p>
                         ) : (
-                            <table className="w-full text-left text-sm">
-                                <thead>
-                                    <tr className="border-b border-slate-200 text-slate-500">
-                                        <th className="py-3 font-semibold">Status</th>
-                                        <th className="py-3 font-semibold">Orders</th>
-                                        <th className="py-3 text-right font-semibold">Amount</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {result.by_status.map((row) => (
-                                        <tr key={row.status} className="border-b border-slate-100">
-                                            <td className="py-3">
-                                                <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusColors[row.status]}`}>
-                                                    {row.status}
-                                                </span>
-                                            </td>
-                                            <td className="py-3">{row.orders}</td>
-                                            <td className="py-3 text-right font-semibold">{money(row.total)}</td>
+                            // overflow-x-auto: if the screen is very narrow, only the table scrolls sideways
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-sm">
+                                    <thead>
+                                        <tr className="border-b border-slate-200 text-slate-500">
+                                            <th className="py-3 font-semibold">Status</th>
+                                            <th className="py-3 font-semibold">Orders</th>
+                                            <th className="py-3 text-right font-semibold">Amount</th>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        {result.by_status.map((row) => (
+                                            <tr key={row.status} className="border-b border-slate-100">
+                                                <td className="py-3">
+                                                    <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusColors[row.status]}`}>
+                                                        {row.status}
+                                                    </span>
+                                                </td>
+                                                <td className="py-3">{row.orders}</td>
+                                                <td className="py-3 text-right font-semibold">{money(row.total)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         )}
                     </div>
                 </>

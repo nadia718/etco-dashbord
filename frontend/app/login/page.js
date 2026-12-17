@@ -2,6 +2,7 @@
 import { api } from "@/lib/api";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function LoginPage() {
     const router = useRouter();
@@ -28,7 +29,7 @@ export default function LoginPage() {
 
             router.push("/");
         } catch {
-            setError("Server se rabta nahi ho saka");
+            setError("Could not connect to the server");
         } finally {
             setLoading(false);
         }
@@ -38,11 +39,11 @@ export default function LoginPage() {
         <div className="flex min-h-screen w-full items-center justify-center bg-slate-100 p-4">
             <form
                 onSubmit={handleSubmit}
-                className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-md"
+                className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-md sm:p-8"
             >
                 <h1 className="mb-1 text-2xl font-bold text-slate-900">Login</h1>
                 <p className="mb-6 text-sm text-slate-500">
-                    Apne account mein sign in karein
+                    Sign in to your account
                 </p>
 
                 <label htmlFor="email" className="mb-1 block text-sm font-medium text-slate-700">
@@ -51,6 +52,7 @@ export default function LoginPage() {
                 <input
                     id="email"
                     type="email"
+                    autoComplete="username"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
@@ -60,14 +62,15 @@ export default function LoginPage() {
                 <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">
                     Password
                 </label>
-                <input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
-                    required
-                />
+                <div className="mb-4">
+                    <PasswordInput
+                        id="password"
+                        autoComplete="current-password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                </div>
 
                 {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 

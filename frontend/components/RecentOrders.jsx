@@ -30,26 +30,36 @@ export default function RecentOrders() {
     }, []);
 
     return (
-        <div className="h-full rounded-xl border border-slate-200/70 bg-white/80 p-5 text-slate-900 shadow-sm">
-            <div className="mb-3 flex items-center justify-between">
+        <div className="h-full rounded-xl border border-slate-200/70 bg-white/80 p-4 text-slate-900 shadow-sm sm:p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
                 <h2 className="flex items-center gap-3 text-lg font-bold">
-                    <FaCartShopping className="text-blue-600" />
+                    <FaCartShopping className="shrink-0 text-blue-600" />
                     <span>Recent Orders</span>
                 </h2>
-                <span className="flex items-center gap-1 text-sm font-semibold text-blue-600">
+                <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-blue-600">
                     View All <ArrowRight size={16} />
                 </span>
             </div>
 
             {orders === null && <p className="py-6 text-sm text-slate-500">Loading...</p>}
-            {orders && orders.length === 0 && <p className="py-6 text-sm text-slate-500">Koi order nahi mila</p>}
+            {orders && orders.length === 0 && <p className="py-6 text-sm text-slate-500">No orders found</p>}
 
             {orders && orders.map((order) => (
-                <div key={order.id} className="grid h-11 grid-cols-[85px_1fr_95px_90px_50px] items-center gap-2 border-b border-slate-100 text-[13px]">
-                    <span className="text-slate-500">#{order.order_number}</span>
-                    <span>{order.customer_name}</span>
-                    <span className="whitespace-nowrap font-bold">$ {Number(order.total).toLocaleString()}</span>
-                    <span className={`rounded-full py-1 text-center text-xs font-semibold capitalize ${colors[order.status]}`}>{order.status}</span>
+                // Phone: 2 columns and 2 lines (number + customer + total, then status + time)
+                // From a small tablet up: one line with 5 fixed columns, like before
+                <div
+                    key={order.id}
+                    className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-b border-slate-100 py-3 text-[13px] sm:h-11 sm:grid-cols-[85px_1fr_95px_90px_50px] sm:gap-2 sm:py-0"
+                >
+                    {/* sm:contents: from a tablet up this wrapper disappears, so its two spans become columns 1 and 2 of the grid */}
+                    <div className="flex min-w-0 items-baseline gap-2 sm:contents">
+                        <span className="shrink-0 text-slate-500">#{order.order_number}</span>
+                        <span className="min-w-0 truncate">{order.customer_name}</span>
+                    </div>
+                    <span className="whitespace-nowrap text-right font-bold sm:text-left">$ {Number(order.total).toLocaleString()}</span>
+                    <span className={`justify-self-start rounded-full px-3 py-1 text-center text-xs font-semibold capitalize sm:justify-self-stretch sm:px-0 ${colors[order.status]}`}>
+                        {order.status}
+                    </span>
                     <span className="text-right text-xs text-slate-500">{timeAgo(order.created_at)}</span>
                 </div>
             ))}

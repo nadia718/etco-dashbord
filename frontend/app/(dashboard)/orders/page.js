@@ -24,7 +24,8 @@ function formatDate(text) {
     });
 }
 
-const inputClass = "h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500";
+// w-full: on a phone every filter takes the full width. sm:w-auto: on a bigger screen it shrinks to its content
+const inputClass = "h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 sm:w-auto";
 
 export default function OrdersPage() {
     // --- Filters ---
@@ -153,16 +154,16 @@ export default function OrdersPage() {
     const hasFilters = search || status || dateFrom || dateTo;
 
     return (
-        <main className="p-8 text-slate-900">
+        <main className="p-4 text-slate-900 sm:p-6 lg:p-8">
             <div className="mb-6">
-                <h1 className="text-3xl font-bold">Orders</h1>
+                <h1 className="text-2xl font-bold sm:text-3xl">Orders</h1>
                 <p className="text-sm text-slate-600">View and filter all your orders here.</p>
             </div>
 
             {/* Filters */}
-            <div className="mb-6 flex flex-wrap items-end gap-4 rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
-                <label className="flex h-11 w-72 items-center gap-3 rounded-lg border border-slate-200 bg-white px-4">
-                    <Search size={18} className="text-slate-500" />
+            <div className="mb-6 flex flex-wrap items-end gap-4 rounded-xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5">
+                <label className="flex h-11 w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 sm:w-72">
+                    <Search size={18} className="shrink-0 text-slate-500" />
                     <input
                         value={search}
                         onChange={(e) => changeFilter(setSearch, e.target.value)}
@@ -171,7 +172,7 @@ export default function OrdersPage() {
                     />
                 </label>
 
-                <label className="block text-sm">
+                <label className="block w-full text-sm sm:w-auto">
                     <span className="mb-1 block font-semibold text-slate-700">Status</span>
                     <select
                         value={status}
@@ -185,7 +186,7 @@ export default function OrdersPage() {
                     </select>
                 </label>
 
-                <label className="block text-sm">
+                <label className="block w-full text-sm sm:w-auto">
                     <span className="mb-1 block font-semibold text-slate-700">From (date)</span>
                     <input
                         type="date"
@@ -195,7 +196,7 @@ export default function OrdersPage() {
                     />
                 </label>
 
-                <label className="block text-sm">
+                <label className="block w-full text-sm sm:w-auto">
                     <span className="mb-1 block font-semibold text-slate-700">To (date)</span>
                     <input
                         type="date"
@@ -208,7 +209,7 @@ export default function OrdersPage() {
                 {hasFilters && (
                     <button
                         onClick={clearFilters}
-                        className="h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold"
+                        className="h-11 w-full rounded-lg border border-slate-300 px-4 text-sm font-semibold sm:w-auto"
                     >
                         Clear filters
                     </button>
@@ -216,7 +217,7 @@ export default function OrdersPage() {
             </div>
 
             {/* Table */}
-            <div className="rounded-xl border border-slate-200/70 bg-white/80 p-5 shadow-sm">
+            <div className="rounded-xl border border-slate-200/70 bg-white/80 p-3 shadow-sm sm:p-5">
                 {error && <p className="py-6 text-sm text-red-600">Could not load the data. Check the server or your login.</p>}
                 {!error && !result && <p className="py-6 text-sm text-slate-500">Loading...</p>}
 
@@ -227,48 +228,51 @@ export default function OrdersPage() {
                 )}
 
                 {result && result.items.length > 0 && (
-                    <table className="w-full text-left text-sm">
-                        <thead>
-                            <tr className="border-b border-slate-200 text-slate-500">
-                                <th className="py-3 font-semibold">Order</th>
-                                <th className="py-3 font-semibold">Customer</th>
-                                <th className="py-3 font-semibold">Date</th>
-                                <th className="py-3 font-semibold">Total</th>
-                                <th className="py-3 font-semibold">Status</th>
-                                <th className="py-3 text-right font-semibold">Detail</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {result.items.map((order) => (
-                                <tr key={order.id} className="border-b border-slate-100">
-                                    <td className="py-3 font-semibold">#{order.order_number}</td>
-                                    <td className="py-3">{order.customer_name}</td>
-                                    <td className="py-3 text-slate-500">{formatDate(order.created_at)}</td>
-                                    <td className="py-3 font-semibold">${Number(order.total).toLocaleString()}</td>
-                                    <td className="py-3">
-                                        <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusColors[order.status]}`}>
-                                            {order.status}
-                                        </span>
-                                    </td>
-                                    <td className="py-3">
-                                        <div className="flex justify-end">
-                                            <button
-                                                onClick={() => openDetail(order.id)}
-                                                aria-label={`View details of ${order.order_number}`}
-                                                className="rounded-lg border border-slate-200 p-2 text-blue-600 hover:bg-blue-50"
-                                            >
-                                                <Eye size={16} />
-                                            </button>
-                                        </div>
-                                    </td>
+                    // overflow-x-auto: on a small screen only the table scrolls sideways, not the whole page
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[640px] text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-slate-200 text-slate-500">
+                                    <th className="py-3 font-semibold">Order</th>
+                                    <th className="py-3 font-semibold">Customer</th>
+                                    <th className="py-3 font-semibold">Date</th>
+                                    <th className="py-3 font-semibold">Total</th>
+                                    <th className="py-3 font-semibold">Status</th>
+                                    <th className="py-3 text-right font-semibold">Detail</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {result.items.map((order) => (
+                                    <tr key={order.id} className="border-b border-slate-100">
+                                        <td className="py-3 font-semibold">#{order.order_number}</td>
+                                        <td className="py-3">{order.customer_name}</td>
+                                        <td className="py-3 text-slate-500">{formatDate(order.created_at)}</td>
+                                        <td className="py-3 font-semibold">${Number(order.total).toLocaleString()}</td>
+                                        <td className="py-3">
+                                            <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusColors[order.status]}`}>
+                                                {order.status}
+                                            </span>
+                                        </td>
+                                        <td className="py-3">
+                                            <div className="flex justify-end">
+                                                <button
+                                                    onClick={() => openDetail(order.id)}
+                                                    aria-label={`View details of ${order.order_number}`}
+                                                    className="rounded-lg border border-slate-200 p-2 text-blue-600 hover:bg-blue-50"
+                                                >
+                                                    <Eye size={16} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 )}
 
                 {result && result.pages > 1 && (
-                    <div className="mt-4 flex items-center justify-between text-sm">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
                         <span className="text-slate-500">
                             Page {result.page} of {result.pages} ({result.total} orders)
                         </span>
@@ -292,7 +296,7 @@ export default function OrdersPage() {
                 )}
             </div>
 
-            {/* Detail drawer: opens from the right side */}
+            {/* Detail drawer: opens from the right side (full width on a phone) */}
             {selectedId !== null && (
                 <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={closeDetail}>
                     <aside
@@ -300,7 +304,7 @@ export default function OrdersPage() {
                         aria-modal="true"
                         aria-label="Order detail"
                         onClick={(e) => e.stopPropagation()}
-                        className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-lg"
+                        className="h-full w-full max-w-md overflow-y-auto bg-white p-4 shadow-lg sm:p-6"
                     >
                         <div className="mb-5 flex items-center justify-between">
                             <h2 className="text-lg font-bold">Order Detail</h2>
@@ -338,14 +342,14 @@ export default function OrdersPage() {
                                 {detail.items.length === 0 && <p className="text-sm text-slate-500">This order has no items.</p>}
 
                                 {detail.items.map((item) => (
-                                    <div key={item.id} className="flex items-center justify-between border-b border-slate-100 py-3 text-sm">
-                                        <div>
+                                    <div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-100 py-3 text-sm">
+                                        <div className="min-w-0">
                                             <p className="font-semibold">{item.product_name}</p>
                                             <p className="text-xs text-slate-500">
                                                 {item.sku} &middot; {item.quantity} x ${Number(item.unit_price).toLocaleString()}
                                             </p>
                                         </div>
-                                        <p className="font-semibold">${Number(item.line_total).toLocaleString()}</p>
+                                        <p className="shrink-0 font-semibold">${Number(item.line_total).toLocaleString()}</p>
                                     </div>
                                 ))}
 

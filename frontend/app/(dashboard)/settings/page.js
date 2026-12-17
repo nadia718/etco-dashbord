@@ -61,21 +61,21 @@ export default function SettingsPage() {
     const inputClass = "w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 disabled:bg-slate-100";
 
     return (
-        <main className="p-8">
+        <main className="p-4 sm:p-6 lg:p-8">
             <div className="mb-6">
-                <h1 className="text-3xl font-bold text-slate-900">Settings</h1>
+                <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Settings</h1>
                 <p className="text-sm text-slate-600">
                     Dashboard preferences {!isAdmin && "(only an admin can change these)"}
                 </p>
             </div>
 
             {notice && (
-                <div className={`mb-4 rounded-lg px-4 py-3 text-sm ${notice.type === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+                <div className={`mb-4 max-w-xl rounded-lg px-4 py-3 text-sm ${notice.type === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
                     {notice.text}
                 </div>
             )}
 
-            <div className="max-w-xl rounded-2xl bg-white p-6 shadow-sm">
+            <div className="max-w-xl rounded-2xl bg-white p-4 shadow-sm sm:p-6">
                 {loadError ? (
                     <div className="py-8 text-center">
                         <p className="mb-3 text-red-600">{loadError}</p>
@@ -135,7 +135,7 @@ export default function SettingsPage() {
                             <button
                                 type="submit"
                                 disabled={saving}
-                                className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                                className="w-full rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60 sm:w-auto"
                             >
                                 {saving ? "Saving..." : "Save"}
                             </button>

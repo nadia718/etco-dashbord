@@ -1,13 +1,13 @@
-// Poore frontend ka "ek hi darwaza" API tak.
-// Address badalna ho to sirf yahan (ya .env.local mein) badlein, baqi files ko haath nahi lagana.
+// One single door from the whole frontend to the API.
+// To change the API address, change it only here (or in .env.local); no other file needs to change.
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-// path: address ka aakhri hissa, jaise "/api/categories"
-// method: GET, POST, PUT, PATCH, DELETE (kuch na likhein to GET)
-// body: bhejne wala data (object), jaise { name: "Cables" }
+// path:   the last part of the address, for example "/api/categories"
+// method: GET, POST, PUT, PATCH, DELETE (GET if you write nothing)
+// body:   the data to send (an object), for example { name: "Cables" }
 export async function api(path, { method = "GET", body } = {}) {
     const headers = {
-        // CSRF protection: backend har POST/PUT/PATCH/DELETE par ye header mangta hai
+        // CSRF protection: the backend asks for this header on every POST, PUT, PATCH and DELETE
         "X-Requested-With": "XMLHttpRequest",
     };
     if (body) {
@@ -16,7 +16,7 @@ export async function api(path, { method = "GET", body } = {}) {
 
     const res = await fetch(`${API_URL}${path}`, {
         method,
-        credentials: "include", // login ki cookie saath bhejo
+        credentials: "include", // send the login cookie along
         headers,
         body: body ? JSON.stringify(body) : undefined,
     });
@@ -25,9 +25,9 @@ export async function api(path, { method = "GET", body } = {}) {
     try {
         result = await res.json();
     } catch {
-        result = { success: false, message: "Server ka jawab samajh nahi aaya" };
+        result = { success: false, message: "The server's answer could not be read" };
     }
 
-    // success, data, message ke saath status (200, 401, 422...) bhi wapas do
+    // Return success, data and message together with the status (200, 401, 422...)
     return { ...result, status: res.status };
 }

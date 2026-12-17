@@ -30,12 +30,17 @@ export default function NotificationBell() {
         };
     }, []);
 
+    // Close the box when the user clicks or touches anywhere outside it
     useEffect(() => {
         function onClick(e) {
             if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false);
         }
         document.addEventListener("mousedown", onClick);
-        return () => document.removeEventListener("mousedown", onClick);
+        document.addEventListener("touchstart", onClick);
+        return () => {
+            document.removeEventListener("mousedown", onClick);
+            document.removeEventListener("touchstart", onClick);
+        };
     }, []);
 
     function go(href) {
@@ -48,11 +53,12 @@ export default function NotificationBell() {
 
     return (
         <div ref={boxRef} className="relative" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+            {/* p-2.5 + a 24px icon = a 44px button, the smallest comfortable size for a finger */}
             <button
                 onClick={() => setOpen(!open)}
                 aria-label={`Notifications (${count})`}
                 aria-expanded={open}
-                className="relative p-2 text-slate-900"
+                className="relative p-2.5 text-slate-900"
             >
                 <Bell size={24} />
                 {count > 0 && (
@@ -80,13 +86,14 @@ export default function NotificationBell() {
                                 <button
                                     key={o.id}
                                     onClick={() => go(`/orders?search=${encodeURIComponent(o.order_number)}`)}
-                                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"
+                                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"
                                 >
-                                    <span>
+                                    {/* min-w-0 + truncate: a long customer name is cut with "..." and does not push the time out of the box */}
+                                    <span className="min-w-0">
                                         <span className="block font-semibold text-slate-900">{o.order_number}</span>
-                                        <span className="text-xs text-slate-500">{o.customer_name}</span>
+                                        <span className="block truncate text-xs text-slate-500">{o.customer_name}</span>
                                     </span>
-                                    <span className="text-xs text-slate-500">{timeAgo(o.created_at)}</span>
+                                    <span className="shrink-0 text-xs text-slate-500">{timeAgo(o.created_at)}</span>
                                 </button>
                             ))}
                         </div>
@@ -101,10 +108,10 @@ export default function NotificationBell() {
                                 <button
                                     key={p.id}
                                     onClick={() => go(`/products?search=${encodeURIComponent(p.sku)}`)}
-                                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"
+                                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100"
                                 >
-                                    <span className="font-semibold text-slate-900">{p.name}</span>
-                                    <span className={`text-xs font-bold ${p.stock === 0 ? "text-red-600" : "text-orange-600"}`}>
+                                    <span className="min-w-0 truncate font-semibold text-slate-900">{p.name}</span>
+                                    <span className={`shrink-0 text-xs font-bold ${p.stock === 0 ? "text-red-600" : "text-orange-600"}`}>
                                         {p.stock === 0 ? "Out of stock" : `${p.stock} left`}
                                     </span>
                                 </button>

@@ -117,16 +117,16 @@ export default function CategoriesPage() {
     }
 
     return (
-        <main className="p-8">
-            {/* Top part: the title and the Add button */}
-            <div className="mb-6 flex items-center justify-between">
+        <main className="p-4 sm:p-6 lg:p-8">
+            {/* Top part: the title and the Add button. Phone: stacked. From sm up: side by side */}
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold text-slate-900">Categories</h1>
+                    <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Categories</h1>
                     <p className="text-sm text-slate-600">Organize your products into groups</p>
                 </div>
                 <button
                     onClick={openAdd}
-                    className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white"
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white sm:w-auto"
                 >
                     <Plus size={18} /> Add Category
                 </button>
@@ -144,12 +144,13 @@ export default function CategoriesPage() {
 
             {/* Add / Edit form */}
             {showForm && (
-                <form onSubmit={handleSave} className="mb-6 rounded-2xl bg-white p-6 shadow-sm">
+                <form onSubmit={handleSave} className="mb-6 rounded-2xl bg-white p-4 shadow-sm sm:p-6">
                     <h2 className="mb-4 text-lg font-bold text-slate-900">
                         {editingId ? "Edit Category" : "New Category"}
                     </h2>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    {/* One column on a phone, two columns from sm up */}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                             <label htmlFor="cat-name" className="mb-1 block text-sm font-semibold text-slate-700">
                                 Name
@@ -158,7 +159,7 @@ export default function CategoriesPage() {
                                 id="cat-name"
                                 value={form.name}
                                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+                                className="h-11 w-full rounded-lg border border-slate-300 px-3 text-slate-900"
                             />
                             {fieldErrors.name && <p className="mt-1 text-sm text-red-600">{fieldErrors.name}</p>}
                         </div>
@@ -171,7 +172,7 @@ export default function CategoriesPage() {
                                 id="cat-desc"
                                 value={form.description}
                                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+                                className="h-11 w-full rounded-lg border border-slate-300 px-3 text-slate-900"
                             />
                             {fieldErrors.description && (
                                 <p className="mt-1 text-sm text-red-600">{fieldErrors.description}</p>
@@ -183,14 +184,14 @@ export default function CategoriesPage() {
                         <button
                             type="submit"
                             disabled={saving}
-                            className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                            className="h-11 flex-1 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white disabled:opacity-60 sm:flex-none"
                         >
                             {saving ? "Saving..." : "Save"}
                         </button>
                         <button
                             type="button"
                             onClick={closeForm}
-                            className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-900"
+                            className="h-11 flex-1 rounded-lg border border-slate-300 px-5 text-sm font-semibold text-slate-900 sm:flex-none"
                         >
                             Cancel
                         </button>
@@ -199,7 +200,7 @@ export default function CategoriesPage() {
             )}
 
             {/* Table: four states, loading / error / empty / data */}
-            <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <div className="rounded-2xl bg-white p-4 shadow-sm sm:p-6">
                 {loading ? (
                     <p className="py-8 text-center text-slate-500">Loading...</p>
                 ) : loadError ? (
@@ -217,66 +218,77 @@ export default function CategoriesPage() {
                         There are no categories yet. Press &quot;Add Category&quot; above.
                     </p>
                 ) : (
-                    <table className="w-full text-left text-sm">
-                        <thead>
-                            <tr className="border-b border-slate-200 text-slate-600">
-                                <th className="py-3 font-semibold">Name</th>
-                                <th className="py-3 font-semibold">Slug</th>
-                                <th className="py-3 font-semibold">Description</th>
-                                <th className="py-3 font-semibold">Products</th>
-                                <th className="py-3 text-right font-semibold">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {categories.map((category) => (
-                                <tr key={category.id} className="border-b border-slate-100 text-slate-900">
-                                    <td className="py-4 font-semibold">{category.name}</td>
-                                    <td className="py-4 text-slate-500">{category.slug}</td>
-                                    <td className="py-4 text-slate-600">{category.description || "-"}</td>
-                                    <td className="py-4">{category.products_count}</td>
-                                    <td className="py-4">
-                                        <div className="flex justify-end gap-2">
-                                            <button
-                                                onClick={() => openEdit(category)}
-                                                aria-label={`Edit ${category.name}`}
-                                                className="rounded-lg border border-blue-200 p-2 text-blue-600"
-                                            >
-                                                <Pencil size={16} />
-                                            </button>
-                                            <button
-                                                onClick={() => setToDelete(category)}
-                                                aria-label={`Delete ${category.name}`}
-                                                className="rounded-lg border border-red-200 p-2 text-red-600"
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
-                                        </div>
-                                    </td>
+                    // overflow-x-auto: if the table is ever wider than the screen, it scrolls inside this box
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-slate-200 text-slate-600">
+                                    <th className="py-3 pr-3 font-semibold">Name</th>
+                                    {/* Slug: hidden on a phone. Description: hidden below md (a phone shows it under the name) */}
+                                    <th className="hidden py-3 pr-3 font-semibold sm:table-cell">Slug</th>
+                                    <th className="hidden py-3 pr-3 font-semibold md:table-cell">Description</th>
+                                    <th className="py-3 pr-3 font-semibold">Products</th>
+                                    <th className="py-3 text-right font-semibold">Actions</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {categories.map((category) => (
+                                    <tr key={category.id} className="border-b border-slate-100 text-slate-900">
+                                        <td className="py-4 pr-3">
+                                            <span className="font-semibold">{category.name}</span>
+                                            {/* On a small screen the description moves here, under the name */}
+                                            {category.description && (
+                                                <span className="mt-0.5 block text-xs text-slate-500 md:hidden">{category.description}</span>
+                                            )}
+                                        </td>
+                                        <td className="hidden py-4 pr-3 text-slate-500 sm:table-cell">{category.slug}</td>
+                                        <td className="hidden py-4 pr-3 text-slate-600 md:table-cell">{category.description || "-"}</td>
+                                        <td className="py-4 pr-3">{category.products_count}</td>
+                                        <td className="py-4">
+                                            <div className="flex justify-end gap-2">
+                                                <button
+                                                    onClick={() => openEdit(category)}
+                                                    aria-label={`Edit ${category.name}`}
+                                                    className="rounded-lg border border-blue-200 p-2.5 text-blue-600 sm:p-2"
+                                                >
+                                                    <Pencil size={16} />
+                                                </button>
+                                                <button
+                                                    onClick={() => setToDelete(category)}
+                                                    aria-label={`Delete ${category.name}`}
+                                                    className="rounded-lg border border-red-200 p-2.5 text-red-600 sm:p-2"
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 )}
             </div>
 
-            {/* Dialog that asks for confirmation before deleting */}
+            {/* Dialog that asks for confirmation before deleting (p-4: keeps a gap from the screen edge on a phone) */}
             {toDelete && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+                    <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-lg sm:p-6">
                         <h2 className="mb-2 text-lg font-bold text-slate-900">Delete this category?</h2>
                         <p className="mb-6 text-sm text-slate-600">
                             &quot;{toDelete.name}&quot; will be removed permanently.
                         </p>
-                        <div className="flex justify-end gap-3">
+                        {/* Phone: stacked buttons (Delete on top). From sm up: side by side on the right */}
+                        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                             <button
                                 onClick={() => setToDelete(null)}
-                                className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-900"
+                                className="h-11 rounded-lg border border-slate-300 px-5 text-sm font-semibold text-slate-900"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={handleDelete}
-                                className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white"
+                                className="h-11 rounded-lg bg-red-600 px-5 text-sm font-semibold text-white"
                             >
                                 Delete
                             </button>

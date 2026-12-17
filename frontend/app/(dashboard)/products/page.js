@@ -165,16 +165,17 @@ export default function ProductsPage() {
     }
 
     return (
-        <main className="p-8 text-slate-900">
-            <div className="mb-6 flex items-center justify-between">
+        <main className="p-4 text-slate-900 sm:p-6 lg:p-8">
+            {/* Top part: on a phone or tablet the title is above, and the search and button are below it */}
+            <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">Products</h1>
+                    <h1 className="text-2xl font-bold sm:text-3xl">Products</h1>
                     <p className="text-sm text-slate-600">View all your products here.</p>
                 </div>
 
-                <div className="flex items-center gap-3">
-                    <label className="flex h-11 w-80 items-center gap-3 rounded-lg border border-slate-200 bg-white px-4">
-                        <Search size={18} className="text-slate-500" />
+                <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
+                    <label className="flex h-11 w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 sm:flex-1 lg:w-80 lg:flex-none">
+                        <Search size={18} className="shrink-0 text-slate-500" />
                         <input
                             value={search}
                             onChange={handleSearch}
@@ -184,7 +185,7 @@ export default function ProductsPage() {
                     </label>
                     <button
                         onClick={openAdd}
-                        className="flex h-11 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"
+                        className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white sm:w-auto"
                     >
                         <Plus size={18} /> Add Product
                     </button>
@@ -194,10 +195,11 @@ export default function ProductsPage() {
             {notice && <p className="mb-4 rounded-lg bg-green-100 px-4 py-2 text-sm font-semibold text-green-700">{notice}</p>}
 
             {showForm && (
-                <form onSubmit={handleSubmit} className="mb-6 rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
+                <form onSubmit={handleSubmit} className="mb-6 rounded-xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-5">
                     <h2 className="mb-4 text-lg font-bold">{editingId ? "Edit Product" : "New Product"}</h2>
 
-                    <div className="grid grid-cols-3 gap-4">
+                    {/* 1 column on a phone, 2 on a tablet, 3 on a laptop */}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <Field label="Name" error={errors.name}>
                             <input name="name" value={form.name} onChange={updateField} className={inputClass} />
                         </Field>
@@ -247,7 +249,7 @@ export default function ProductsPage() {
                 </form>
             )}
 
-            <div className="rounded-xl border border-slate-200/70 bg-white/80 p-5 shadow-sm">
+            <div className="rounded-xl border border-slate-200/70 bg-white/80 p-3 shadow-sm sm:p-5">
                 {error && <p className="py-6 text-sm text-red-600">Could not load the data. Check the server or your login.</p>}
                 {!error && !result && <p className="py-6 text-sm text-slate-500">Loading...</p>}
 
@@ -256,60 +258,63 @@ export default function ProductsPage() {
                 )}
 
                 {result && result.items.length > 0 && (
-                    <table className="w-full text-left text-sm">
-                        <thead>
-                            <tr className="border-b border-slate-200 text-slate-500">
-                                <th className="py-3 font-semibold">Name</th>
-                                <th className="py-3 font-semibold">SKU</th>
-                                <th className="py-3 font-semibold">Category</th>
-                                <th className="py-3 font-semibold">Price</th>
-                                <th className="py-3 font-semibold">Stock</th>
-                                <th className="py-3 font-semibold">Status</th>
-                                <th className="py-3 text-right font-semibold">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {result.items.map((product) => (
-                                <tr key={product.id} className="border-b border-slate-100">
-                                    <td className="py-3 font-semibold">{product.name}</td>
-                                    <td className="py-3 text-slate-500">{product.sku}</td>
-                                    <td className="py-3">{product.category}</td>
-                                    <td className="py-3">${Number(product.price).toLocaleString()}</td>
-                                    <td className="py-3">{product.stock}</td>
-                                    <td className="py-3">
-                                        <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusColors[product.status]}`}>
-                                            {product.status}
-                                        </span>
-                                    </td>
-                                    <td className="py-3">
-                                        <div className="flex justify-end gap-2">
-                                            <button
-                                                onClick={() => openEdit(product)}
-                                                aria-label={`Edit ${product.name}`}
-                                                className="rounded-lg border border-slate-200 p-2 text-blue-600 hover:bg-blue-50"
-                                            >
-                                                <Pencil size={16} />
-                                            </button>
-                                            <button
-                                                onClick={() => {
-                                                    setDeleteError("");
-                                                    setDeleteTarget(product);
-                                                }}
-                                                aria-label={`Delete ${product.name}`}
-                                                className="rounded-lg border border-slate-200 p-2 text-red-600 hover:bg-red-50"
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
-                                        </div>
-                                    </td>
+                    // overflow-x-auto: on a small screen only the table scrolls sideways, not the whole page
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[720px] text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-slate-200 text-slate-500">
+                                    <th className="py-3 font-semibold">Name</th>
+                                    <th className="py-3 font-semibold">SKU</th>
+                                    <th className="py-3 font-semibold">Category</th>
+                                    <th className="py-3 font-semibold">Price</th>
+                                    <th className="py-3 font-semibold">Stock</th>
+                                    <th className="py-3 font-semibold">Status</th>
+                                    <th className="py-3 text-right font-semibold">Actions</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {result.items.map((product) => (
+                                    <tr key={product.id} className="border-b border-slate-100">
+                                        <td className="py-3 font-semibold">{product.name}</td>
+                                        <td className="py-3 text-slate-500">{product.sku}</td>
+                                        <td className="py-3">{product.category}</td>
+                                        <td className="py-3">${Number(product.price).toLocaleString()}</td>
+                                        <td className="py-3">{product.stock}</td>
+                                        <td className="py-3">
+                                            <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusColors[product.status]}`}>
+                                                {product.status}
+                                            </span>
+                                        </td>
+                                        <td className="py-3">
+                                            <div className="flex justify-end gap-2">
+                                                <button
+                                                    onClick={() => openEdit(product)}
+                                                    aria-label={`Edit ${product.name}`}
+                                                    className="rounded-lg border border-slate-200 p-2 text-blue-600 hover:bg-blue-50"
+                                                >
+                                                    <Pencil size={16} />
+                                                </button>
+                                                <button
+                                                    onClick={() => {
+                                                        setDeleteError("");
+                                                        setDeleteTarget(product);
+                                                    }}
+                                                    aria-label={`Delete ${product.name}`}
+                                                    className="rounded-lg border border-slate-200 p-2 text-red-600 hover:bg-red-50"
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 )}
 
                 {result && result.pages > 1 && (
-                    <div className="mt-4 flex items-center justify-between text-sm">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
                         <span className="text-slate-500">
                             Page {result.page} of {result.pages} ({result.total} products)
                         </span>

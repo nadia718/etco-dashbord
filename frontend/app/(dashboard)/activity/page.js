@@ -38,17 +38,18 @@ export default function ActivityPage() {
     }, [page, entityType]);
 
     return (
-        <main className="p-8">
-            <div className="mb-6 flex items-center justify-between">
+        <main className="p-4 sm:p-6 lg:p-8">
+            {/* Phone: the title and the filter are stacked. From sm up: side by side */}
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold text-slate-900">Activity Log</h1>
+                    <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Activity Log</h1>
                     <p className="text-sm text-slate-600">Who did what, and when (admin only)</p>
                 </div>
                 <select
                     value={entityType}
                     onChange={(e) => { setEntityType(e.target.value); setPage(1); }}
                     aria-label="Filter by type"
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                    className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 sm:w-auto"
                 >
                     <option value="">All types</option>
                     {types.map((t) => (
@@ -57,7 +58,7 @@ export default function ActivityPage() {
                 </select>
             </div>
 
-            <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <div className="rounded-2xl bg-white p-4 shadow-sm sm:p-6">
                 {loading && !data ? (
                     <p className="py-8 text-center text-slate-500">Loading...</p>
                 ) : error ? (
@@ -71,43 +72,48 @@ export default function ActivityPage() {
                     <p className="py-8 text-center text-slate-500">No activity found.</p>
                 ) : (
                     <>
-                        <table className="w-full text-left text-sm">
-                            <thead>
-                                <tr className="border-b border-slate-200 text-slate-600">
-                                    <th className="py-3 font-semibold">User</th>
-                                    <th className="py-3 font-semibold">Action</th>
-                                    <th className="py-3 font-semibold">Type</th>
-                                    <th className="py-3 text-right font-semibold">When</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {data.items.map((item) => (
-                                    <tr key={item.id} className="border-b border-slate-100 text-slate-900">
-                                        <td className="py-3 font-semibold">{item.user_name || "Removed user"}</td>
-                                        <td className="py-3">{describeAction(item.action, item.entity_type, item.entity_id)}</td>
-                                        <td className="py-3 capitalize text-slate-500">{item.entity_type}</td>
-                                        <td className="py-3 text-right text-slate-500" title={item.created_at}>
-                                            {timeAgo(item.created_at)}
-                                        </td>
+                        {/* overflow-x-auto: if the table is ever wider than the screen, it scrolls inside this box */}
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-sm">
+                                <thead>
+                                    <tr className="border-b border-slate-200 text-slate-600">
+                                        <th className="py-3 pr-3 font-semibold">User</th>
+                                        <th className="py-3 pr-3 font-semibold">Action</th>
+                                        {/* The Type column is hidden on a phone (the action already says it) */}
+                                        <th className="hidden py-3 pr-3 font-semibold sm:table-cell">Type</th>
+                                        <th className="py-3 text-right font-semibold">When</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    {data.items.map((item) => (
+                                        <tr key={item.id} className="border-b border-slate-100 text-slate-900">
+                                            <td className="py-3 pr-3 font-semibold">{item.user_name || "Removed user"}</td>
+                                            <td className="py-3 pr-3">{describeAction(item.action, item.entity_type, item.entity_id)}</td>
+                                            <td className="hidden py-3 pr-3 capitalize text-slate-500 sm:table-cell">{item.entity_type}</td>
+                                            <td className="whitespace-nowrap py-3 text-right text-slate-500" title={item.created_at}>
+                                                {timeAgo(item.created_at)}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
 
-                        <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
+                        {/* Phone: the text and the buttons are stacked. From sm up: side by side */}
+                        <div className="mt-4 flex flex-col gap-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
                             <span>{data.total} entries, page {data.page} of {Math.max(data.pages, 1)}</span>
                             <div className="flex gap-2">
                                 <button
                                     onClick={() => setPage(page - 1)}
                                     disabled={page <= 1}
-                                    className="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-900 disabled:opacity-40"
+                                    className="h-11 flex-1 rounded-lg border border-slate-300 px-4 font-semibold text-slate-900 disabled:opacity-40 sm:h-auto sm:flex-none sm:py-2"
                                 >
                                     Previous
                                 </button>
                                 <button
                                     onClick={() => setPage(page + 1)}
                                     disabled={page >= data.pages}
-                                    className="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-900 disabled:opacity-40"
+                                    className="h-11 flex-1 rounded-lg border border-slate-300 px-4 font-semibold text-slate-900 disabled:opacity-40 sm:h-auto sm:flex-none sm:py-2"
                                 >
                                     Next
                                 </button>

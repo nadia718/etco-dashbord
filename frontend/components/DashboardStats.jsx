@@ -39,7 +39,8 @@ export default function DashboardStats({ days = 30 }) {
     }
 
     return (
-        <div className="grid grid-cols-4 gap-4">
+        // 1 card per row on a phone, 2 on a tablet, 4 on a laptop
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard title="Total Orders" value={show(stats?.orders.toLocaleString())} growth={stats?.growth.orders} icon={FaCartShopping} color="from-blue-500 to-blue-700" bg="from-blue-50 to-blue-100" />
             <StatCard title="Total Customers" value={show(stats?.customers.toLocaleString())} growth={stats?.growth.customers} icon={FaUsers} color="from-green-500 to-green-700" bg="from-green-50 to-sky-50" />
             <StatCard title="Total Revenue" value={show("$" + stats?.revenue.toLocaleString())} growth={stats?.growth.revenue} icon={FaSackDollar} color="from-violet-500 to-violet-800" bg="from-violet-100 to-indigo-100" />
