@@ -97,8 +97,7 @@ export default function Sidebar({ open = false, onClose = () => { } }) {
             */}
             <aside
                 id="main-menu"
-                className={`fixed inset-y-0 left-0 z-40 w-60 overflow-y-auto bg-[#1a263a] text-slate-200 transition-[transform,visibility] duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 lg:visible ${open ? "translate-x-0" : "invisible -translate-x-full"
-                    }`}
+                className={`fixed inset-y-0 left-0 z-40 w-60 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-[#1a263a] text-slate-200 transition-[transform,visibility] duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 lg:visible ${open ? "translate-x-0" : "invisible -translate-x-full"}`}
             >
                 <div className="flex items-center justify-between pr-4">
                     <img src="/brand/logo.png" alt="ETCO" className="mt-6 mb-8 ml-5 w-40" />
